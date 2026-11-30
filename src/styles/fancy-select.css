@@ -63,10 +63,11 @@
 .fs-trigger.fs-glass .fs-caret { color: rgba(255, 255, 255, 0.75); }
 
 /* ---------- Menu ---------- */
-.fs-backdrop { position: fixed; inset: 0; z-index: calc(var(--z-modal-topo) + 3); }
+/* menus de escolha: por cima de todas as janelas (incl. as de ecrã inteiro e a caixa de confirmação), abaixo só dos avisos */
+.fs-backdrop { position: fixed; inset: 0; z-index: var(--z-menu); }
 .fs-menu {
   position: fixed;
-  z-index: calc(var(--z-modal-topo) + 4);
+  z-index: calc(var(--z-menu) + 1);
   display: flex;
   flex-direction: column;
   max-height: min(420px, 60vh);

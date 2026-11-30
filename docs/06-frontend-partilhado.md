@@ -357,9 +357,10 @@ um degrau acima faz-se com `calc(var(--z-modal) + 1)`. Números soltos só abaix
 |---|---|---|
 | `--z-app` | 100 | Sidebar, barras fixas, navegação móvel, controlos do mapa |
 | `--z-modal` | 1000 | Janelas e painéis laterais normais |
-| `--z-modal-topo` | 2000 | Janelas por cima de outras janelas, menus de escolha (TimerSwitchModal, ProfilePeek) |
+| `--z-modal-topo` | 2000 | Janelas por cima de outras janelas (TimerSwitchModal, ProfilePeek) |
 | `--z-modal-max` | 3000 | Janelas de ecrã inteiro (Fórum, Clientes, Projeto) |
 | `--z-dialogo` | 4000 | `DialogoGlobal` e ecrã de carregamento |
+| `--z-menu` | 4500 | Menus de escolha do `SelectModerno`/`FancySelect` (`.fs-menu`): abrem por cima de qualquer janela, incluindo as de ecrã inteiro |
 | `--z-toast` | 5000 | Toasts, sempre por cima de tudo |
 
 ### 4.3 Acessibilidade — `acessibilidade.css`
