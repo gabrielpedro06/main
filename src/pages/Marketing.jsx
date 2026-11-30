@@ -97,7 +97,7 @@ const ordemAgora = () => Date.now() / 1000;
  * (vermelho se atrasada, laranja a ≤2 dias); depois mostra a 1.ª publicação.
  * Alertas: alterações pedidas, à espera de aprovador, placeholders [..] por preencher.
  */
-function Cartao({ it, pessoas = [], aprovadores = [], personasDoItem = [], crono, onAbrir, onDragStart, onDragEnd, arrastando, dropAntes, onDragOverCard }) {
+function Cartao({ it, pessoas = [], aprovadores = [], personasDoItem = [], crono, onAbrir, onDragStart, onDragEnd, arrastando, dropAntes, onDragOverCard, selecionado = false, emSelecao = false, onSelecionar }) {
   const prio = prioridadeInfo(it.prioridade);
   const antesDeAgendar = ETAPAS_ANTES_AGENDAR.includes(it.estado);
   let data = null;
@@ -109,15 +109,28 @@ function Cartao({ it, pessoas = [], aprovadores = [], personasDoItem = [], crono
   }
   return (
     <article
-      className={`mk-card ${arrastando ? "is-dragging" : ""} ${dropAntes ? "is-drop-before" : ""}`}
+      className={`mk-card ${arrastando ? "is-dragging" : ""} ${dropAntes ? "is-drop-before" : ""} ${selecionado ? "is-selected" : ""} ${emSelecao ? "is-selecting" : ""}`}
       draggable
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDragOver={onDragOverCard}
       onClick={onAbrir}
-      onKeyDown={(e) => { if (e.key === "Enter") onAbrir(); }}
+      onKeyDown={(e) => { if (e.key === "Enter") onAbrir(e); }}
       tabIndex={0}
+      aria-selected={emSelecao ? selecionado : undefined}
     >
+      {onSelecionar && (
+        <button
+          type="button"
+          className="mk-card-sel"
+          aria-label={selecionado ? "Tirar da seleção" : "Selecionar para mover vários"}
+          title={selecionado ? "Tirar da seleção" : "Selecionar (para arrastar vários de uma vez)"}
+          aria-pressed={selecionado}
+          onClick={(e) => { e.stopPropagation(); onSelecionar(); }}
+        >
+          {selecionado && <I.Check size={12} sw={3} />}
+        </button>
+      )}
       {(lista(it.formato).length > 0 || prio || it.campanha) && (
         <div className="mk-card-top">
           {lista(it.formato)[0] && <span className="mk-fmt">{lista(it.formato)[0]}{lista(it.formato).length > 1 && <em> +{lista(it.formato).length - 1}</em>}</span>}
@@ -185,7 +198,8 @@ export default function Marketing() {
   const [ideiaDe, setIdeiaDe] = useState("");
   const [ideiaAte, setIdeiaAte] = useState("");
   const [ideiaOrdem, setIdeiaOrdem] = useState("recentes");
-  const [drag, setDrag] = useState(null); // { id }
+  const [drag, setDrag] = useState(null); // { id, ids } — ids = todos os cartões a mover
+  const [selecao, setSelecao] = useState(() => new Set()); // cartões selecionados (Ctrl/Shift + clique ou o visto)
   const [dropCol, setDropCol] = useState(null);
   const [dropAntes, setDropAntes] = useState(null);
   const [recarregar, setRecarregar] = useState(0);
@@ -338,21 +352,50 @@ export default function Marketing() {
   /**
    * Insere linhas já convertidas (CSV do Notion ou ideias da IA) em blocos de 50.
    * A ordem começa em "agora" para irem para o fim das colunas. Devolve quantas entraram.
+   * `substituirIds`: conteúdos antigos a apagar (importação do Notion com "Substituir").
+   * Só se apagam DEPOIS de os novos entrarem todos; se a importação falhar, ficam os antigos.
    */
-  const importarConteudos = async (linhas, { tipo = "conteúdo" } = {}) => {
+  const importarConteudos = async (linhas, { tipo = "conteúdo", substituirIds = [] } = {}) => {
     const base = ordemAgora();
     const rows = linhas.map((l, i) => ({ ...l, marca_id: marcaAtual, ordem: base + i }));
     const criados = [];
+    let falhou = false;
     for (let i = 0; i < rows.length; i += 50) {
       const { data, error } = await supabase.from("marketing_conteudos").insert(rows.slice(i, i + 50)).select();
-      if (error) { avisar(`Erro ao importar: ${error.message}`, "error"); break; }
+      if (error) { avisar(`Erro ao importar: ${error.message}`, "error"); falhou = true; break; }
       criados.push(...(data || []));
     }
-    if (criados.length) {
-      setConteudos((prev) => [...prev, ...criados]);
-      setResumo((prev) => [...prev, ...criados.map((c) => ({ marca_id: c.marca_id, estado: c.estado }))]);
+    let apagados = [];
+    if (!falhou && substituirIds.length) {
+      for (let i = 0; i < substituirIds.length; i += 100) {
+        const lote = substituirIds.slice(i, i + 100);
+        const { error } = await supabase.from("marketing_conteudos").delete().in("id", lote);
+        if (error) { avisar(`Os novos entraram, mas não foi possível apagar os antigos: ${error.message}`, "error"); break; }
+        apagados = apagados.concat(lote);
+      }
+    } else if (falhou && substituirIds.length && criados.length) {
+      avisar(`A importação parou a meio: entraram ${criados.length} e os antigos NÃO foram apagados. Reveja os repetidos.`, "error");
+    }
+    if (criados.length || apagados.length) {
+      const fora = new Set(apagados);
+      setConteudos((prev) => [...prev.filter((c) => !fora.has(c.id)), ...criados]);
+      // Contagens por marca/etapa (sem ids): tira uma entrada por cada antigo apagado e junta os novos
+      const tirar = conteudos.filter((c) => fora.has(c.id)).map((c) => `${c.marca_id}|${c.estado}`);
+      setResumo((prev) => {
+        const falta = [...tirar];
+        const resto = prev.filter((r) => {
+          const k = falta.indexOf(`${r.marca_id}|${r.estado}`);
+          if (k < 0) return true;
+          falta.splice(k, 1);
+          return false;
+        });
+        return [...resto, ...criados.map((c) => ({ marca_id: c.marca_id, estado: c.estado }))];
+      });
       const n = criados.length;
-      avisar(tipo === "ideia" ? `${n} ideia${n === 1 ? "" : "s"} guardada${n === 1 ? "" : "s"} no Banco de Ideias.` : `${n} conteúdo${n === 1 ? "" : "s"} importado${n === 1 ? "" : "s"}.`);
+      if (!falhou) {
+        avisar(tipo === "ideia" ? `${n} ideia${n === 1 ? "" : "s"} guardada${n === 1 ? "" : "s"} no Banco de Ideias.`
+          : `${n} conteúdo${n === 1 ? "" : "s"} importado${n === 1 ? "" : "s"}${apagados.length ? ` · ${apagados.length} antigo${apagados.length === 1 ? "" : "s"} substituído${apagados.length === 1 ? "" : "s"}` : ""}.`);
+      }
     }
     return criados.length;
   };
@@ -555,26 +598,83 @@ export default function Marketing() {
    */
   const largarNaColuna = (colId) => {
     if (!drag) return;
-    const lista = (colunas[colId] || []).filter((c) => c.id !== drag.id);
-    let ordem;
+    const fim = () => { setDrag(null); setDropCol(null); setDropAntes(null); };
+    let itens = drag.ids.map((id) => conteudos.find((c) => c.id === id)).filter(Boolean);
+
+    // Para ir para aprovação é preciso escolher quem aprova: uma peça de cada vez
+    const paraAprovar = colId === "aprovacao" ? itens.filter((c) => c.estado !== "aprovacao") : [];
+    if (paraAprovar.length) {
+      if (itens.length === 1) {
+        setAbrirSecao("aprovacao");
+        setAbertoId(itens[0].id);
+        avisar("Escolha quem aprova e carregue em «Enviar para aprovação».");
+        fim();
+        return;
+      }
+      avisar(`Para Aprovação, arraste uma peça de cada vez (é preciso escolher quem aprova). ${paraAprovar.length} ficaram onde estavam.`, "error");
+      itens = itens.filter((c) => c.estado === "aprovacao");
+    }
+    if (!itens.length) { fim(); return; }
+
+    // `ordem` é um número real: os cartões largados ficam seguidos, entre os vizinhos (sem renumerar)
+    const ids = new Set(itens.map((c) => c.id));
+    const lista = (colunas[colId] || []).filter((c) => !ids.has(c.id));
     const idx = dropAntes ? lista.findIndex((c) => c.id === dropAntes) : -1;
+    let ordemDe;
     if (idx >= 0) {
       const depois = lista[idx].ordem;
       const antes = idx > 0 ? lista[idx - 1].ordem : depois - 1;
-      ordem = (antes + depois) / 2;
+      ordemDe = (k) => antes + ((depois - antes) * (k + 1)) / (itens.length + 1);
     } else {
-      ordem = lista.length ? lista[lista.length - 1].ordem + 1 : ordemAgora();
+      const base = lista.length ? lista[lista.length - 1].ordem : ordemAgora() - 1;
+      ordemDe = (k) => base + k + 1;
     }
-    const it = conteudos.find((c) => c.id === drag.id);
-    if (it && colId === "aprovacao" && it.estado !== "aprovacao") {
-      // Para ir para aprovação é preciso escolher quem aprova: abre a peça nessa secção
-      setAbrirSecao("aprovacao");
-      setAbertoId(it.id);
-      avisar("Escolha quem aprova e carregue em «Enviar para aprovação».");
-    } else if (it && (it.estado !== colId || it.ordem !== ordem)) patch(it.id, { estado: colId, ordem });
-    setDrag(null);
-    setDropCol(null);
-    setDropAntes(null);
+    let movidos = 0;
+    itens.forEach((it, k) => {
+      const ordem = ordemDe(k);
+      if (it.estado !== colId || it.ordem !== ordem) { patch(it.id, { estado: colId, ordem }); movidos += 1; }
+    });
+    if (itens.length > 1) {
+      setSelecao(new Set());
+      if (movidos) avisar(`${movidos} conteúdos movidos para ${ETAPAS.find((e) => e.id === colId)?.label || colId}.`);
+    }
+    fim();
+  };
+
+  /* ---------- seleção de vários cartões ---------- */
+  const alternarSelecao = (id) => setSelecao((s) => {
+    const n = new Set(s);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
+  // Só contam os cartões que ainda estão no quadro desta marca
+  const selecionados = useMemo(() => {
+    if (!selecao.size) return [];
+    const visiveis = ETAPAS.flatMap((e) => colunas[e.id] || []);
+    return visiveis.filter((c) => selecao.has(c.id)).map((c) => c.id);
+  }, [selecao, colunas]);
+  useEffect(() => {
+    if (!selecao.size) return undefined;
+    const tecla = (e) => { if (e.key === "Escape" && !abertoId) setSelecao(new Set()); };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [selecao, abertoId]);
+
+  /** Começa a arrastar: se o cartão está selecionado, levam-se todos os selecionados (pela ordem do quadro). */
+  const comecarArrastar = (e, it) => {
+    const ids = selecionados.includes(it.id) && selecionados.length > 1 ? selecionados : [it.id];
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", ids.join(","));
+    if (ids.length > 1) {
+      // Imagem do arrasto: "3 conteúdos"
+      const fantasma = document.createElement("div");
+      fantasma.className = "mk-drag-pilha";
+      fantasma.textContent = `${ids.length} conteúdos`;
+      document.body.appendChild(fantasma);
+      e.dataTransfer.setDragImage(fantasma, 16, 16);
+      setTimeout(() => fantasma.remove(), 0);
+    }
+    setDrag({ id: it.id, ids });
   };
 
   const adicionarIdeia = async (e) => {
@@ -711,6 +811,14 @@ export default function Marketing() {
           const pecas = conteudos.filter((c) => ids.includes(c.id)).map((c) => ({ id: c.id, titulo: c.titulo, minutos: crono.tempoDe(c.id).total }));
           return <CampanhaTempo nome={fCamp} tempo={tempo} pecas={pecas} nPecas={ids.length} perfis={perfis} userId={user?.id} onAbrir={setAbertoId} />;
         })()}
+        {selecionados.length > 0 && (
+          <div className="mk-selbar" role="status">
+            <b>{selecionados.length}</b> selecionado{selecionados.length === 1 ? "" : "s"}
+            <span>Arraste um deles para mover todos de uma vez. Clique noutros cartões para juntar ou tirar.</span>
+            <span className="mk-spacer" />
+            <button type="button" className="mk-btn is-ghost is-sm" onClick={() => setSelecao(new Set())}>Limpar (Esc)</button>
+          </div>
+        )}
         <QuadroDeslizante seletor="mk-board">
         <div className="mk-board" key={marcaAtual}>
           {ETAPAS.map((etapa, ci) => {
@@ -748,10 +856,17 @@ export default function Marketing() {
                         onParar: crono.parar,
                         nomeDe: (id) => pessoa(id)?.nome?.split(" ")[0],
                       }}
-                      arrastando={drag?.id === it.id}
-                      dropAntes={dropAntes === it.id && drag?.id !== it.id}
-                      onAbrir={() => setAbertoId(it.id)}
-                      onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", it.id); setDrag({ id: it.id }); }}
+                      arrastando={Boolean(drag?.ids.includes(it.id))}
+                      dropAntes={dropAntes === it.id && !drag?.ids.includes(it.id)}
+                      selecionado={selecao.has(it.id)}
+                      emSelecao={selecionados.length > 0}
+                      onSelecionar={() => alternarSelecao(it.id)}
+                      onAbrir={(e) => {
+                        // Ctrl/⌘/Shift + clique (ou clique com seleção ativa) seleciona em vez de abrir
+                        if (e && (e.ctrlKey || e.metaKey || e.shiftKey || selecionados.length > 0)) { alternarSelecao(it.id); return; }
+                        setAbertoId(it.id);
+                      }}
+                      onDragStart={(e) => comecarArrastar(e, it)}
                       onDragEnd={() => { setDrag(null); setDropCol(null); setDropAntes(null); }}
                       onDragOverCard={(e) => {
                         if (!drag) return;

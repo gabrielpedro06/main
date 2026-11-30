@@ -33,6 +33,7 @@ Campos importantes de `marketing_conteudos`:
 
 - `estado`: `ideia` → `briefing` → `curadoria` → `criacao` → `revisao` → `aprovacao` → `alteracoes` → `programacao` → `publicado`; e `arquivado`. `estado_antes_arquivo` guarda a etapa para "Restaurar".
 - `ordem` (número real): posição dentro da coluna. Ao largar entre dois cartões usa-se a média das ordens; novos itens recebem `Date.now()/1000` (vão para o fim).
+- **Vários cartões de uma vez** (30/11/2026): seleção com o quadrado do cartão ou Ctrl/⌘/Shift + clique (estado `selecao` em `Marketing.jsx`; com seleção ativa, clicar seleciona em vez de abrir; Esc limpa). Arrastar um selecionado leva todos (`drag.ids`, pela ordem do quadro); as ordens são repartidas entre os vizinhos. Para "Aprovação" só um de cada vez (os que não estavam lá ficam onde estavam).
 - Datas — ver [Calendário](#calendário-editorial).
 - `responsavel_ids` (uuid[]) — substitui o antigo `responsavel_id` (o código ainda lê o antigo se o novo estiver vazio).
 - `persona_ids`, `oferta_ids` (uuid[]), `campanha` (texto livre, ligado por nome aos recursos do tipo campanha), `frente` (nome de uma frente da estratégia).
@@ -134,7 +135,7 @@ aprovacao --pedirAlteracoes(texto)--> alteracoes  (notifica equipa: mk_alteracoe
 
 - Exige a coluna "Tema/Assunto" (ou "Headline/Hook"). Datas no formato do Notion ("12 de agosto de 2026 14:15 (GMT+1)") são convertidas por `dataPt`.
 - Personas e responsáveis são ligados por nome (persona: `papel` ou `nome_persona`; perfil: nome completo ou primeiro nome).
-- Duplicados = título igual (sem acentos/maiúsculas) a um conteúdo existente; por omissão não são importados ("importar mesmo assim"). Opção para não importar arquivados.
+- Duplicados = título igual (sem acentos/maiúsculas) a um conteúdo existente da marca. Três modos (30/11/2026): **Ignorar** (omissão, não importa), **Substituir** (apaga os antigos com esse título — `importarConteudos(linhas, { substituirIds })` só apaga DEPOIS de inserir todos os novos; se a inserção falhar, os antigos ficam; pede 2.º clique) e **Duplicar**. Apagar leva os comentários/notificações (cascade, 063); os `task_logs` do cronómetro ficam com `conteudo_id = null` (082). Opção para não importar arquivados.
 - Inserção em blocos de 50 (`importarConteudos`).
 
 ## Assistente de ideias com IA

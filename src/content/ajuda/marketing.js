@@ -87,6 +87,17 @@ export default {
         "Se largares o cartão na coluna **Aprovação**, a etapa não muda logo: abre-se a secção Aprovação para escolheres quem aprova.",
     },
     {
+      titulo: "Como mover vários cartões de uma vez",
+      passos: [
+        "No separador **Fluxo**, passa o rato por um cartão e carrega no quadrado do canto (ou faz **Ctrl + clique**, **⌘ + clique** no Mac, ou **Shift + clique**).",
+        "Com a seleção ativa, cada clique num cartão junta-o ou tira-o da seleção. Aparece uma barra com o número de selecionados.",
+        "Arrasta um dos cartões selecionados para outra coluna: vão todos, pela ordem em que estavam.",
+        "Para limpar a seleção, carrega em **Limpar** ou na tecla **Esc**.",
+      ],
+      nota:
+        "Para a coluna **Aprovação** só se pode arrastar uma peça de cada vez, porque é preciso escolher quem aprova.",
+    },
+    {
       titulo: "Como definir as datas de entrega e de publicação",
       passos: [
         "Abre o conteúdo e vai a **Planeamento**.",
@@ -192,8 +203,9 @@ export default {
         "No Notion, exporta o Fluxo de Conteúdos ou o Banco de Ideias em Markdown & CSV.",
         "Escolhe a marca certa e carrega em **Importar**.",
         "Arrasta o ficheiro .csv para a janela ou carrega para o escolher.",
-        "Revê o resumo. Decide se marcas **não importar arquivados** e **importar mesmo assim** (para títulos repetidos).",
-        "Carrega em **Importar**.",
+        "Revê o resumo. Nos arquivados escolhe **Importar** ou **Não importar**.",
+        "Se houver títulos que já existem na marca, escolhe: **Ignorar** (ficam os do Bizin), **Substituir** (apaga os antigos e fica o do ficheiro) ou **Duplicar** (ficam os dois).",
+        "Carrega em **Importar**. Com **Substituir**, carrega outra vez para confirmar que os antigos vão ser apagados.",
       ],
       nota:
         "Importa primeiro as personas, no separador Personas, para que fiquem ligadas aos conteúdos. Os ficheiros do Notion ficam como por carregar: tens de os anexar à mão.",
