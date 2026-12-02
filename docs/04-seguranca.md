@@ -129,7 +129,9 @@ A 071 tem no fim um bloco **DESFAZER** comentado (apaga a política em todas as 
   `supabase.auth.mfa.getAuthenticatorAssuranceLevel()`; se `nextLevel = aal2` pede o código,
   se a conta não tem fator obriga a configurar a app autenticadora (TOTP).
 * Validade local da verificação: cookie de sessão `bz_mfa` + carimbo `bz-mfa-at` em `localStorage`,
-  máximo **12 horas**; falta um dos dois → `signOut()`.
+  máximo **12 horas**; falta um dos dois → `signOut()` (sempre `scope: "local"`, só esse dispositivo).
+  Browser sem cookies → `bz-mfa-sem-cookie` em `localStorage` e conta só o limite das 12 h
+  (perde-se o "fecha o browser = pede o código" nesse browser, em troca de não deslogar a cada 5 min).
 * Admin pode ver o estado do MFA de cada pessoa e **repor** (apaga os fatores) via
   `POST /api/admin/mfa` (`api/_lib/adminMfa.js`, evento `mfa_reposto` no `audit_log`).
 * O cofre (`cofre_verificar`) volta a exigir `aal2` explicitamente.

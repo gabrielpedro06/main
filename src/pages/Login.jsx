@@ -148,7 +148,7 @@ export default function Login() {
 
   async function voltarAoLogin() {
     if (totp.enroll) await totp.cancel()
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: "local" }) // só este dispositivo
     setMfaStep(null)
     setCode("")
     setPassword("")

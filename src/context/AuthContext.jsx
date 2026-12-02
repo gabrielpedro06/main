@@ -21,9 +21,14 @@ const AuthContext = createContext()
 //  * Carimbo de hora em localStorage (máximo MFA_VALIDADE_MS)
 // Se faltar um dos dois, a sessão guardada é terminada e é preciso
 // voltar a entrar com palavra-passe + código.
+// Browser que bloqueia cookies (definições de privacidade/extensões): fica só o limite
+// das 12 h (MFA_SEM_COOKIE). Antes, sem cookie, a verificação de 5 em 5 min terminava
+// a sessão logo a seguir ao login, vezes sem conta.
 // ---------------------------------------------------------------------
 const MFA_COOKIE = "bz_mfa"
 const MFA_KEY = "bz-mfa-at"
+const MFA_SEM_COOKIE = "bz-mfa-sem-cookie"
+const temCookieMfa = () => document.cookie.split(";").some((c) => c.trim() === `${MFA_COOKIE}=1`)
 const MFA_VALIDADE_MS = 12 * 60 * 60 * 1000 // 12 horas
 
 function marcarMfaVerificado() {
@@ -31,17 +36,20 @@ function marcarMfaVerificado() {
     const secure = window.location.protocol === "https:" ? "; Secure" : ""
     document.cookie = `${MFA_COOKIE}=1; path=/; SameSite=Strict${secure}`
     localStorage.setItem(MFA_KEY, String(Date.now()))
+    if (temCookieMfa()) localStorage.removeItem(MFA_SEM_COOKIE)
+    else localStorage.setItem(MFA_SEM_COOKIE, "1") // o browser não guardou o cookie
   } catch { /* ignora */ }
 }
 function limparMfaVerificado() {
   try {
     document.cookie = `${MFA_COOKIE}=; path=/; max-age=0`
     localStorage.removeItem(MFA_KEY)
+    localStorage.removeItem(MFA_SEM_COOKIE)
   } catch { /* ignora */ }
 }
 function mfaAindaValido() {
   try {
-    const temCookie = document.cookie.split(";").some((c) => c.trim() === `${MFA_COOKIE}=1`)
+    const temCookie = temCookieMfa() || localStorage.getItem(MFA_SEM_COOKIE) === "1"
     const quando = Number(localStorage.getItem(MFA_KEY) || 0)
     return temCookie && quando > 0 && Date.now() - quando < MFA_VALIDADE_MS
   } catch {
@@ -195,7 +203,10 @@ export function AuthProvider({ children }) {
       window.dispatchEvent(new Event("attendance-updated"))
       await registarEvento("logout", { timers_fechados: closeResult.closedCount || 0 })
     }
-    await supabase.auth.signOut();
+    // scope "local": só termina ESTE dispositivo. O "global" (por omissão do Supabase) também
+    // desligava o telemóvel/outros browsers da pessoa, e o fim automático das 12 h num
+    // separador esquecido noutro PC deitava abaixo a sessão onde ela estava a trabalhar.
+    await supabase.auth.signOut({ scope: "local" });
 
     if (forceReload) {
       window.location.replace("/")

@@ -428,6 +428,9 @@ Regras implementadas:
   `localStorage`. Ao abrir a app, se houver sessão Supabase mas faltar um dos dois (browser fechado)
   ou tiverem passado 12 h, a sessão local é terminada (`terminarSessaoExpirada`, regista
   `sessao_expirada`). Com a app aberta, de 5 em 5 min verifica e faz `signOut()` ao fim das 12 h.
+  Se o browser não guardar o cookie (privacidade/extensões), marca `bz-mfa-sem-cookie` e vale só o
+  limite das 12 h (antes, a verificação dos 5 min terminava a sessão minutos depois de cada login).
+  Todos os `signOut` usam `scope: "local"`: sair num dispositivo não desliga os outros.
 - **Conta desativada** (`profiles.ativo = false`): `fetchProfile` regista `acesso_negado`, guarda o
   aviso em `sessionStorage` (`AVISO_LOGIN_KEY`) e termina a sessão. Do lado do servidor, a conta
   também fica "banida" no Supabase Auth (ver `api/_lib/adminContas.js`).
