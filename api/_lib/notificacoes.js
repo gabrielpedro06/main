@@ -157,9 +157,17 @@ async function pedidoAusencia(req, ctx) {
     });
     return sendTransactionalCampaign({ senderProfile: "marketing", emails: [adminEmail], subject, htmlContent });
   }));
-  const falhas = resultados.filter((r) => r.status === "rejected");
-  if (falhas.length) console.warn(`[pedido-ausencia] ${falhas.length} email(s) falharam.`, falhas.map((f) => f.reason?.message));
-  return { ok: true, sent: destinos.length - falhas.length, failed: falhas.length };
+  // sendTransactionalCampaign NÃO lança quando o Brevo recusa: devolve as falhas em
+  // summary.failedRecipients. Antes só se contavam as exceções e uma recusa do Brevo
+  // (chave, IP não autorizado, remetente…) aparecia como "sent".
+  const falhas = resultados.flatMap((r, i) => {
+    if (r.status === "rejected") return [{ email: destinos[i], motivo: r.reason?.message || "erro desconhecido" }];
+    return (r.value?.failedRecipients || []).map((f) => ({ email: f.email, motivo: `${f.status ? `${f.status} ` : ""}${f.reason || "erro desconhecido"}` }));
+  });
+  const motivos = [...new Set(falhas.map((f) => f.motivo))];
+  if (falhas.length) console.error(`[pedido-ausencia] ${falhas.length}/${destinos.length} email(s) falharam:`, motivos.join(" | "));
+  if (falhas.length === destinos.length) throw new ErroHttp(502, `O Brevo não enviou nenhum email: ${motivos.join(" | ")}`);
+  return { ok: true, sent: destinos.length - falhas.length, failed: falhas.length, ...(motivos.length ? { motivos } : {}) };
 }
 
 const TIPOS = {

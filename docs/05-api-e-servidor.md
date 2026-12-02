@@ -98,6 +98,13 @@ Legenda de autenticação: **Pública** (sem token), **Sessão** (Bearer válido
 - Autenticação: Sessão (`autenticar`). Só `POST` (405 caso contrário); `tipo` desconhecido → 404.
 - Envio sempre por `sendTransactionalCampaign` (Brevo). Erros do Brevo → status 400–502 com
   mensagem curta.
+- Atenção: `sendTransactionalCampaign` **não lança** quando o Brevo recusa um destinatário; devolve
+  as recusas em `summary.failedRecipients` (com `status` e `reason` do Brevo). Quem chama tem de as
+  ler. `pedido-ausencia` devolve 502 se nenhum email sair (o colaborador vê o aviso) e regista o
+  motivo nos logs da Vercel (`[pedido-ausencia] … falharam:`); os alertas de segurança voltam à fila.
+- Incidente 30/11–02/12/2026: o Brevo bloqueou os IPs da Vercel ("Bloquear endereços IP não
+  autorizados") e nenhum email saiu, mas a app dizia "enviado". Os IPs da Vercel mudam, por isso no
+  Brevo (Definições → Segurança) os IPs têm de estar **todos autorizados** para as chaves API.
 - `maxDuration` 60 s.
 - **Idempotência** (`marketing`, `transfergest`, `pedido-ausencia`): o browser manda o cabeçalho
   `Idempotency-Key` (impressão digital SHA-256 do conteúdo, `src/utils/idempotencia.js`). O servidor

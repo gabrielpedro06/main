@@ -134,7 +134,11 @@ export async function enviarAlertasPendentes(admin, req) {
   const assunto = alertas.length === 1 ? `Bizin · Segurança: ${alertas[0].titulo}` : `Bizin · ${alertas.length} alertas de segurança`;
 
   try {
-    await sendTransactionalCampaign({ senderProfile: "marketing", emails: destinos, subject: assunto.slice(0, 200), htmlContent });
+    const resumo = await sendTransactionalCampaign({ senderProfile: "marketing", emails: destinos, subject: assunto.slice(0, 200), htmlContent });
+    // o envio não lança quando o Brevo recusa: se ninguém recebeu, trata como falha (volta à fila)
+    if (!resumo?.sentRecipients) {
+      throw new Error(`Brevo recusou: ${(resumo?.failedRecipients || []).map((f) => `${f.status || ""} ${f.reason || ""}`.trim()).join(" | ") || resumo?.message || "sem destinatários"}`);
+    }
     return alertas.length;
   } catch (err) {
     console.error("[seguranca] falha ao enviar email de alerta:", err?.message);
