@@ -72,6 +72,86 @@ export function Chips({ options, value, onChange, multi = false, colorOf }) {
   );
 }
 
+/**
+ * Chips de escolha múltipla cuja LISTA de opções a equipa pode mudar (por marca).
+ * - "+ Adicionar": nova opção (fica na lista da marca e já marcada neste conteúdo).
+ * - "Editar lista": renomear (o novo nome passa também para os conteúdos que a usavam)
+ *   ou retirar opções (os conteúdos que já a têm continuam a mostrá-la).
+ * @param options   lista efetiva (string[])
+ * @param onLista   (novaLista: string[]) => grava a lista da marca
+ * @param onRenomear (velho, novo) => atualiza os conteúdos da marca
+ */
+export function ChipsEditaveis({ options, value, onChange, onLista, onRenomear }) {
+  const [novo, setNovo] = useState(null); // null = fechado
+  const [editar, setEditar] = useState(false);
+  const [nomes, setNomes] = useState({});
+  const sel = Array.isArray(value) ? value : value ? [value] : [];
+  const existe = (t) => options.some((o) => o.toLowerCase() === t.toLowerCase());
+
+  const adicionar = () => {
+    const t = String(novo || "").trim();
+    setNovo(null);
+    if (!t) return;
+    const igual = options.find((o) => o.toLowerCase() === t.toLowerCase());
+    if (!igual) onLista([...options, t]);
+    const v = igual || t;
+    if (!sel.includes(v)) onChange([...sel, v]);
+  };
+  const renomear = (velho) => {
+    const t = String(nomes[velho] ?? velho).trim();
+    setNomes((n) => { const c = { ...n }; delete c[velho]; return c; });
+    if (!t || t === velho) return;
+    if (existe(t) && t.toLowerCase() !== velho.toLowerCase()) return;
+    onLista(options.map((o) => (o === velho ? t : o)));
+    onRenomear?.(velho, t);
+  };
+  const retirar = (o) => onLista(options.filter((x) => x !== o));
+
+  if (editar) {
+    return (
+      <div className="mk-chips is-editing">
+        {options.map((o) => (
+          <span key={o} className="mk-chip-edit">
+            <input
+              aria-label={`Nome de ${o}`}
+              value={nomes[o] ?? o}
+              onChange={(e) => setNomes((n) => ({ ...n, [o]: e.target.value }))}
+              onBlur={() => renomear(o)}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
+            />
+            <button type="button" aria-label={`Retirar ${o} da lista`} title="Retirar da lista" onClick={() => retirar(o)}><I.X size={11} sw={3} /></button>
+          </span>
+        ))}
+        <button type="button" className="mk-chip is-add is-done" onClick={() => setEditar(false)}><I.Check size={13} /> Concluído</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mk-chips">
+      <Chips multi options={options} value={sel} onChange={onChange} />
+      {novo !== null ? (
+        <input
+          className="mk-chip-new"
+          autoFocus
+          value={novo}
+          placeholder="Nova opção…"
+          aria-label="Nova opção"
+          onChange={(e) => setNovo(e.target.value)}
+          onBlur={adicionar}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") { e.preventDefault(); adicionar(); }
+            else if (e.key === "Escape") { e.stopPropagation(); setNovo(null); }
+          }}
+        />
+      ) : (
+        <button type="button" className="mk-chip is-add" onClick={() => setNovo("")}><I.Plus size={13} /> Adicionar</button>
+      )}
+      <button type="button" className="mk-chip is-add is-ghost" title="Renomear ou retirar opções desta lista" onClick={() => setEditar(true)}><I.Pen size={12} /> Editar lista</button>
+    </div>
+  );
+}
+
 /** Lista de etiquetas (Enter ou vírgula para adicionar). `sugestoes` aparecem no autocompletar. */
 export function TagInput({ value, onChange, placeholder, prefix = "", sugestoes = [], tom }) {
   const [txt, setTxt] = useState("");

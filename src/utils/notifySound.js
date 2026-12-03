@@ -90,20 +90,22 @@ export const playNotifySound = () => {
  * Chamado quando o número de não lidas aumenta.
  * - separador visível: toca o som
  * - separador escondido/minimizado: notificação do sistema (que traz o som do Windows)
- * Quem chama: Sidebar (contagem de não lidas do Fórum + Chat).
- * @param {{ total?: number, onClick?: () => void }} opts total de não lidas; onClick ao clicar na notificação
+ * Quem chama: Sidebar (não lidas do Fórum + Chat; e notificações do sino do Início).
+ * @param {{ total?: number, onClick?: () => void, titulo?: string, corpo?: string, tag?: string }} opts
+ *   total de não lidas; onClick ao clicar na notificação; titulo/corpo/tag para outros avisos
+ *   (por omissão: "Comunicação Interna", "Tens N mensagens novas.")
  */
-export const announceNewMessages = ({ total, onClick } = {}) => {
+export const announceNewMessages = ({ total, onClick, titulo, corpo, tag } = {}) => {
   if (typeof document === "undefined") return;
   const soundOn = isNotifySoundEnabled();
 
   const canDesktop = "Notification" in window && Notification.permission === "granted";
   if (document.hidden && canDesktop) {
     try {
-      const n = new Notification("Bizin · Comunicação Interna", {
-        body: total === 1 ? "Tens 1 mensagem nova." : `Tens ${total} mensagens novas.`,
+      const n = new Notification(`Bizin · ${titulo || "Comunicação Interna"}`, {
+        body: corpo || (total === 1 ? "Tens 1 mensagem nova." : `Tens ${total} mensagens novas.`),
         icon: "/logo_b.png",
-        tag: "bz-comms",
+        tag: tag || "bz-comms",
         renotify: true,
         silent: !soundOn,
       });

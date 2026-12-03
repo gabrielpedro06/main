@@ -33,6 +33,7 @@ import MarcasModal, { MarcaLogo } from "../components/marketing/MarcasModal";
 import { I } from "../components/marketing/mkIcons";
 import { ETAPAS, ETAPAS_ANTES_AGENDAR, ETAPA_INICIAL, estadoInfo, canalInfo, CANAIS, prioridadeInfo, avaliacaoInfo } from "../constants/marketing";
 import { fmtData, diasAte, norm } from "../components/marketing/mkUtils";
+import { enviarParaRevisao } from "../components/marketing/mkAprovacao";
 
 // ---------- Ideias: filtro e etiqueta da data da 1.ª publicação ----------
 const FILTROS_DATA_IDEIA = [
@@ -204,6 +205,11 @@ export default function Marketing() {
   const [dropAntes, setDropAntes] = useState(null);
   const [recarregar, setRecarregar] = useState(0);
   const [abrirSecao, setAbrirSecao] = useState(null);
+  // Estado mais recente (para o patch saber a etapa anterior e quem está a mexer)
+  const conteudosRef = useRef(conteudos);
+  useEffect(() => { conteudosRef.current = conteudos; }, [conteudos]);
+  const perfisRef = useRef(perfis);
+  useEffect(() => { perfisRef.current = perfis; }, [perfis]);
   const location = useLocation();
   const navigate = useNavigate();
   const toastTimer = useRef(null);
@@ -285,13 +291,22 @@ export default function Marketing() {
   /* ---------- gravar ---------- */
   /** Grava campos de um conteúdo (otimista). Em erro avisa e recarrega a marca. */
   const patch = useCallback(async (id, campos) => {
+    const antes = conteudosRef.current.find((c) => c.id === id) || null;
     setConteudos((prev) => prev.map((c) => (c.id === id ? { ...c, ...campos } : c)));
     const { error } = await supabase.from("marketing_conteudos").update(campos).eq("id", id);
     if (error) {
       avisar(`Não foi possível guardar: ${error.message}`, "error");
       setRecarregar((n) => n + 1);
+      return;
     }
-  }, [avisar]);
+    // Entrou em Revisão (quadro, painel ou vários de uma vez): avisa os "marketing plus"
+    if (campos.estado === "revisao" && antes && antes.estado !== "revisao") {
+      const eu = perfisRef.current.find((p) => p.id === user?.id);
+      enviarParaRevisao({ ...antes, ...campos }, { id: user?.id, nome: eu?.nome })
+        .then((n) => { if (n) avisar(`Enviado para revisão: ${n === 1 ? "1 pessoa avisada" : `${n} pessoas avisadas`} (marketing plus).`); })
+        .catch((e) => avisar(`Ficou em Revisão, mas não foi possível avisar: ${e.message}`, "error"));
+    }
+  }, [avisar, user?.id]);
 
   /** Atualiza só o estado local (quando a gravação já foi feita noutro sítio, p. ex. aprovação) */
   const aplicarLocal = useCallback((id, campos) => {
@@ -418,6 +433,25 @@ export default function Marketing() {
     if (error) { avisar(`Não foi possível eliminar: ${error.message}`, "error"); return; }
     setCiclos((prev) => prev.filter((c) => c.id !== id));
     avisar("Ciclo eliminado.");
+  };
+
+  /**
+   * Listas editáveis da marca (Objetivo da comunicação, Editorias): guarda a lista
+   * inteira em marketing_marcas.guia.listas[campo] (junta ao guia mais recente).
+   */
+  const guardarLista = async (campo, nova) => {
+    const m = marcas.find((x) => x.id === marcaAtual);
+    if (!m) return;
+    const guia = { ...(m.guia || {}), listas: { ...(m.guia?.listas || {}), [campo]: nova } };
+    setMarcas((prev) => prev.map((x) => (x.id === m.id ? { ...x, guia } : x)));
+    const { error } = await supabase.from("marketing_marcas").update({ guia }).eq("id", m.id);
+    if (error) { avisar(`Não foi possível guardar a lista: ${error.message}`, "error"); setMarcas((prev) => prev.map((x) => (x.id === m.id ? m : x))); }
+  };
+  /** Renomear uma opção da lista: passa o novo nome para os conteúdos desta marca que a usavam. */
+  const renomearValor = (campo, velho, novo) => {
+    for (const c of conteudosRef.current.filter((x) => lista(x[campo]).includes(velho))) {
+      patch(c.id, { [campo]: [...new Set(lista(c[campo]).map((v) => (v === velho ? novo : v)))] });
+    }
   };
 
   const salvarGuia = async (guia) => {
@@ -574,6 +608,8 @@ export default function Marketing() {
   }, [conteudos]);
 
   const frentes = useMemo(() => [...new Set(ciclos.flatMap((c) => frentesDoCiclo(c)))], [ciclos]);
+  // No painel: as da Estratégia (macro) + as escritas à mão noutros conteúdos
+  const frentesPainel = useMemo(() => [...new Set([...frentes, ...conteudos.map((c) => (c.frente || "").trim()).filter(Boolean)])], [frentes, conteudos]);
   const marcos = useMemo(() => ciclos.flatMap((c) => (c.dados?.analise?.marcos || []).filter((m) => m.data).map((m) => ({ ...m, ciclo: c.nome }))), [ciclos]);
   const personaPorId = useMemo(() => Object.fromEntries(personas.map((p) => [p.id, p])), [personas]);
   const sugestoesPilar = useMemo(() => [...new Set(conteudos.flatMap((c) => lista(c.pilar)))], [conteudos]);
@@ -1052,7 +1088,10 @@ export default function Marketing() {
           secaoInicial={abrirSecao}
           sugestoesPilar={sugestoesPilar}
           personas={personas}
-          frentes={frentes}
+          frentes={frentesPainel}
+          frentesEstrategia={frentes}
+          onGuardarLista={guardarLista}
+          onRenomearValor={renomearValor}
           campanhas={campanhas}
           ofertas={ofertas}
           turmas={turmas}

@@ -4,6 +4,7 @@ import { announceNewMessages, bindNotificationUnlock } from "../utils/notifySoun
 import { useAuth } from "../context/AuthContext";
 import { abrirComando, ATALHO_COMANDO } from "../utils/comando";
 import { supabase } from "../services/supabase"; 
+import { TIPOS_SINO, EVENTO_SINO_MUDOU } from "../utils/dashboardNotifications";
 // Calendário (e o cálculo de saldos de férias que usa): só descarrega quando se abre
 const WidgetCalendar = lazy(() => import("./WidgetCalendar"));
 import AccountMenu from "./AccountMenu";
@@ -19,6 +20,9 @@ import { clicavel } from "../utils/clicavel";
 //  - Contador "Comunicação Interna" = publicações novas do Fórum (desde lastForumVisit em
 //    localStorage) + mensagens de chat por ler (chat_participants, chat_room_reads,
 //    chat_messages, com subscrição realtime). Quando sobe, toca som/notificação (notifySound).
+//  - Contador "Início" = notificações do sino por ler (notificacoes_projetos, TIPOS_SINO), para
+//    quem está noutra página saber que tem algo. Reconta a cada 45 s, ao focar a janela e com os
+//    eventos "bz-sino-mudou" / "project-notifications-updated". Quando sobe: mesma animação e som.
 //  - "Calendário de Prazos" abre o WidgetCalendar num modal; cartão do utilizador abre o AccountMenu.
 const logoFull = "/logo4.png";
 const logoIcon = "/logo3.png"; 
@@ -259,6 +263,43 @@ export default function Sidebar({ menuOpen, setMenuOpen, isMobile = false }) {
 
   const totalCommsUnread = Number(forumUnreadCount || 0) + Number(chatUnreadCount || 0);
 
+  // --- Notificações do sino (Início) por ler ---
+  const [sinoCount, setSinoCount] = useState(0);
+  const contarSino = useCallback(async () => {
+    if (!user?.id) { setSinoCount(0); return; }
+    const { data, error } = await supabase
+      .from('notificacoes_projetos')
+      .select('id, tipo, conteudo:marketing_conteudos(estado)')
+      .eq('user_id', user.id)
+      .eq('is_read', false)
+      .in('tipo', TIPOS_SINO)
+      .limit(100);
+    if (error) return;
+    // Igual ao sino: pedidos de aprovação/revisão já resolvidos não contam
+    const ativas = (data || []).filter((n) => !(
+      (n.tipo === 'mk_aprovacao' && n.conteudo?.estado !== 'aprovacao') ||
+      (n.tipo === 'mk_revisao' && n.conteudo?.estado !== 'revisao')
+    ));
+    setSinoCount(ativas.length);
+  }, [user?.id]);
+
+  useEffect(() => {
+    contarSino();
+    const interval = setInterval(contarSino, 45000);
+    const aoVoltar = () => { if (document.visibilityState === 'visible') contarSino(); };
+    window.addEventListener(EVENTO_SINO_MUDOU, contarSino);
+    window.addEventListener('project-notifications-updated', contarSino);
+    window.addEventListener('focus', contarSino);
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener(EVENTO_SINO_MUDOU, contarSino);
+      window.removeEventListener('project-notifications-updated', contarSino);
+      window.removeEventListener('focus', contarSino);
+      document.removeEventListener('visibilitychange', aoVoltar);
+    };
+  }, [contarSino]);
+
   // --- Aviso de mensagens novas: animação no item + som / notificação do Windows ---
   const navigate = useNavigate();
   const commsLinkRef = useRef(null);
@@ -288,6 +329,32 @@ export default function Sidebar({ menuOpen, setMenuOpen, isMobile = false }) {
     announceNewMessages({ total: totalCommsUnread, onClick: () => navigate("/dashboard/forum") });
     return () => clearTimeout(timer);
   }, [totalCommsUnread, navigate]);
+
+  // Notificações novas no sino: o "Início" toca como a Comunicação Interna
+  const inicioLinkRef = useRef(null);
+  const prevSinoRef = useRef(0);
+  useEffect(() => {
+    const prev = prevSinoRef.current;
+    prevSinoRef.current = sinoCount;
+    if (sinoCount <= prev) return undefined;
+    if (!commsReadyAtRef.current || Date.now() < commsReadyAtRef.current) return undefined;
+    const el = inicioLinkRef.current;
+    let timer;
+    if (el) {
+      el.classList.remove("is-ringing");
+      void el.offsetWidth;
+      el.classList.add("is-ringing");
+      timer = setTimeout(() => el.classList.remove("is-ringing"), 1800);
+    }
+    announceNewMessages({
+      total: sinoCount,
+      titulo: "Notificações",
+      corpo: sinoCount === 1 ? "Tens 1 notificação por ver no Início." : `Tens ${sinoCount} notificações por ver no Início.`,
+      tag: "bz-sino",
+      onClick: () => navigate("/dashboard"),
+    });
+    return () => clearTimeout(timer);
+  }, [sinoCount, navigate]);
 
   const isActive = (path) => {
     if (path === '/dashboard' && location.pathname === '/dashboard') return 'active';
@@ -431,9 +498,17 @@ export default function Sidebar({ menuOpen, setMenuOpen, isMobile = false }) {
 
             {/* --- INÍCIO --- */}
             <li className={isActive('/dashboard')}>
-              <Link to="/dashboard" title={getSidebarTooltip("Início")}>
-                <span className="icon"><Icons.Home /></span> 
+              <Link ref={inicioLinkRef} className={sinoCount > 0 ? "has-unread" : undefined} to="/dashboard" title={getSidebarTooltip(sinoCount > 0 ? `Início · ${sinoCount} notificaç${sinoCount === 1 ? "ão" : "ões"}` : "Início")}>
+                <span className="icon sidebar-icon-wrap">
+                    <Icons.Home />
+                    {sinoCount > 0 && <span className="sidebar-dot" aria-hidden="true" />}
+                </span>
                 <span className="link-text">Início</span>
+                {sinoCount > 0 && (
+                    <span key={sinoCount} className="sidebar-count" aria-label={`${sinoCount} notificações por ver`}>
+                        {sinoCount > 99 ? '99+' : sinoCount}
+                    </span>
+                )}
               </Link>
             </li>
 

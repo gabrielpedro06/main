@@ -24,10 +24,11 @@ const I = {
  * Aspeto de cada tipo de notificação (coluna notificacoes_projetos.tipo).
  * Tipos sem entrada aqui caem em project_created (ícone de foguete, "Abrir projeto").
  * Ao criar um tipo novo de notificação, acrescentar aqui o ícone e o texto do botão
- * E o tipo ao filtro da query em pages/DashboardHome.jsx (senão nunca aparece).
+ * E o tipo a TIPOS_SINO em utils/dashboardNotifications.js (senão nunca aparece).
  */
 const TIPO = {
   project_created: { Icon: I.Rocket, acao: "Abrir projeto" },
+  mk_revisao: { Icon: I.Stamp, acao: "Rever no Marketing", tom: "is-approval" },
   mk_aprovacao: { Icon: I.Stamp, acao: "Rever e aprovar", tom: "is-approval" },
   mk_aprovado: { Icon: I.Check, acao: "Abrir no Marketing", tom: "is-ok" },
   mk_alteracoes: { Icon: I.Undo, acao: "Ver alterações", tom: "is-warn" },

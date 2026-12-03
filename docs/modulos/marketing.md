@@ -36,7 +36,9 @@ Campos importantes de `marketing_conteudos`:
 - **Vários cartões de uma vez** (30/11/2026): seleção com o quadrado do cartão ou Ctrl/⌘/Shift + clique (estado `selecao` em `Marketing.jsx`; com seleção ativa, clicar seleciona em vez de abrir; Esc limpa). Arrastar um selecionado leva todos (`drag.ids`, pela ordem do quadro); as ordens são repartidas entre os vizinhos. Para "Aprovação" só um de cada vez (os que não estavam lá ficam onde estavam).
 - Datas — ver [Calendário](#calendário-editorial).
 - `responsavel_ids` (uuid[]) — substitui o antigo `responsavel_id` (o código ainda lê o antigo se o novo estiver vazio).
-- `persona_ids`, `oferta_ids` (uuid[]), `campanha` (texto livre, ligado por nome aos recursos do tipo campanha), `frente` (nome de uma frente da estratégia).
+- `persona_ids`, `oferta_ids` (uuid[]), `campanha` (texto livre, ligado por nome aos recursos do tipo campanha), `frente` ("Objetivo da estratégia": texto livre; sugere as frentes da Estratégia — os macros — e as já usadas noutros conteúdos).
+- `formato` (text[]): lista fixa `FORMATOS` (`constants/marketing.js`). Desde 03/12/2026 "Artigo / blog" passou a "Artigo" + "Blog" (migração 092) e entraram "Webinar", "Vídeo longo" e "Campanha".
+- `objetivo` e `editoria` (text[]): a lista de opções é **por marca** e editável no painel (`ChipsEditaveis` em `mkFields.jsx`): fica em `marketing_marcas.guia.listas.objetivo` / `.editoria`; sem lista própria usa `OBJETIVOS` / `EDITORIAS` (`listaDaMarca()`). Renomear uma opção passa o novo nome aos conteúdos da marca (`renomearValor` em `Marketing.jsx`, no browser); retirar uma opção não mexe nos conteúdos que já a têm.
 - `copies` (lista de textos), `links`, `anexos` (jsonb `[{ nome, url, caminho, tipo, tamanho, categoria }]`), `metricas` (jsonb).
 - Aprovação: `aprovadores` (uuid[]), `enviado_aprovacao_por/_em`, `aprovado_por/_em`, `alteracoes` (texto do pedido), `historico_aprovacao` (jsonb, lista de `{ tipo: enviado|aprovado|alteracoes, por, em, para?, texto? }`).
 
@@ -113,6 +115,10 @@ Renomear uma campanha ou um curso propaga o novo nome às peças/leads/turmas **
   - O cartão mostra a **data da 1.ª publicação** (`data_publicacao`, definida na ficha) com "hoje", "amanhã", "em N dias" ou "passou".
   - Filtro pela data da 1.ª publicação: Todas, Sem data, Esta semana (seg–dom), Este mês, Próximo mês e Intervalo (de/até). Soma-se aos filtros comuns. Lógica em `ideiaPassaData()` (`Marketing.jsx`).
 - Arquivo: `estado = 'arquivado'`; "Restaurar" volta a `estado_antes_arquivo` (ou `ideia`).
+
+## Revisão
+
+Quando um conteúdo **entra** na etapa `revisao` (arrastar no quadro, passo no painel ou vários de uma vez), `Marketing.patch` chama `enviarParaRevisao` (`mkAprovacao.js`): cria uma notificação `mk_revisao` para cada perfil ativo com `role = 'marketing plus'` (menos quem enviou). Clicar na notificação abre a peça no Marketing; ela continua no sino até a peça sair de Revisão (o Dashboard fecha-a sozinho, como os pedidos de aprovação). A secção Aprovação do painel mostra "Em revisão".
 
 ## Aprovação
 

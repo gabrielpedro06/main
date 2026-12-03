@@ -1,11 +1,13 @@
-// Circuito de aprovação de conteúdos de marketing.
+// Circuito de revisão e aprovação de conteúdos de marketing.
+// Entrar em Revisão → notifica todos os "marketing plus" (sino do Dashboard).
 // Enviar para aprovação → notifica os aprovadores (sino do Dashboard).
 // Aprovar / pedir alterações → muda a etapa e avisa a equipa de marketing.
 // Basta uma decisão: a primeira pessoa a decidir fecha o pedido.
 import { supabase } from "../../services/supabase";
 
 export const ROLES_MARKETING = ["marketing", "marketing plus"];
-export const TIPOS_NOTIF_MK = ["mk_aprovacao", "mk_aprovado", "mk_alteracoes"];
+export const ROLE_REVISAO = "marketing plus";
+export const TIPOS_NOTIF_MK = ["mk_revisao", "mk_aprovacao", "mk_aprovado", "mk_alteracoes"];
 
 const linkConteudo = (id) => `/dashboard/marketing?conteudo=${id}`;
 const agora = () => new Date().toISOString();
@@ -24,6 +26,30 @@ async function equipaMarketing(excluir) {
   const { data, error } = await supabase.from("profiles").select("id").eq("ativo", true).in("role", ROLES_MARKETING);
   if (error) { console.error("Erro ao carregar a equipa de marketing:", error); return []; }
   return (data || []).map((p) => p.id).filter((id) => id !== excluir);
+}
+
+/**
+ * A peça entrou na etapa Revisão: avisa todos os perfis ativos "marketing plus"
+ * (menos quem a enviou). Chamado por Marketing.patch quando `estado` passa a "revisao".
+ * A notificação fica por ler até a peça sair de Revisão (o Dashboard fecha-a).
+ * @returns {Promise<number>} quantas pessoas foram avisadas
+ */
+export async function enviarParaRevisao(conteudo, user) {
+  const { data, error } = await supabase.from("profiles").select("id").eq("ativo", true).eq("role", ROLE_REVISAO);
+  if (error) throw error;
+  const ids = (data || []).map((p) => p.id).filter((id) => id !== user?.id);
+  if (!ids.length) return 0;
+  const { error: e2 } = await supabase.from("notificacoes_projetos").insert(ids.map((user_id) => ({
+    user_id,
+    conteudo_id: conteudo.id,
+    created_by: user?.id || null,
+    tipo: "mk_revisao",
+    titulo: "Conteúdo para rever",
+    mensagem: `${nomeCurto(user?.nome)} enviou «${conteudo.titulo || "Sem título"}» para revisão.`,
+    link: linkConteudo(conteudo.id),
+  })));
+  if (e2) throw e2;
+  return ids.length;
 }
 
 /** Fecha (marca como lidos) os pedidos de aprovação pendentes desta peça para o próprio utilizador */

@@ -139,6 +139,24 @@ export default {
       ],
     },
     {
+      titulo: "Como enviar um conteúdo para revisão",
+      passos: [
+        "Arrasta o cartão para a coluna **Revisão** (ou, no conteúdo, carrega no passo **Revisão**).",
+        "Os colegas **marketing plus** recebem o aviso nas notificações do Início.",
+        "Depois de revisto, envia para aprovação.",
+      ],
+      nota: "O aviso de revisão desaparece sozinho quando o conteúdo sai da etapa Revisão.",
+    },
+    {
+      titulo: "Como acrescentar opções a Objetivo da comunicação ou Editorias",
+      passos: [
+        "Abre o conteúdo, em **Planeamento**.",
+        "Carrega em **+ Adicionar**, escreve a opção e carrega em Enter. Fica marcada neste conteúdo e disponível nos outros desta marca.",
+        "Para mudar o nome ou retirar opções, carrega em **Editar lista** e depois em **Concluído**.",
+      ],
+      nota: "Mudar o nome de uma opção muda-o também nos conteúdos que a usavam. Retirar uma opção não a apaga dos conteúdos que já a têm. Em **Objetivo da estratégia** podes escolher um objetivo da Estratégia ou escrever outro.",
+    },
+    {
       titulo: "Como enviar um conteúdo para aprovação",
       passos: [
         "Abre o conteúdo e vai à secção **Aprovação**.",

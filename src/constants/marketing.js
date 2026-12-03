@@ -44,12 +44,16 @@ export const FORMATOS = [
   "Story",
   "Newsletter",
   "Email marketing",
-  "Artigo / blog",
+  "Artigo",
+  "Blog",
   "Notícia",
   "Imagem",
   "PDF",
   "Flyer",
   "Página web",
+  "Webinar",
+  "Vídeo longo",
+  "Campanha",
 ];
 
 export const OBJETIVOS = [
@@ -93,6 +97,16 @@ export const EDITORIAS = [
   "Vagas abertas",
   "Interesse",
 ];
+
+/**
+ * Listas que a equipa pode mudar por marca (guardadas em marketing_marcas.guia.listas[campo]).
+ * Enquanto a marca não tiver lista própria, usa-se a base daqui.
+ */
+export const LISTAS_BASE = { objetivo: OBJETIVOS, editoria: EDITORIAS };
+export const listaDaMarca = (marca, campo) => {
+  const propria = marca?.guia?.listas?.[campo];
+  return Array.isArray(propria) ? propria : LISTAS_BASE[campo] || [];
+};
 
 export const PRIORIDADES = [
   { id: "alta", label: "Alta", cor: "#ef4444" },

@@ -43,11 +43,14 @@ Tabela `notificacoes_projetos` (migração 038; `conteudo_id` na 063). O Início
 | tipo | Criada por | Ao abrir |
 |---|---|---|
 | `project_created` | `Projetos.jsx` ao criar projeto | abre `/dashboard/projetos/<project_id>` |
+| `mk_revisao` | `mkAprovacao.enviarParaRevisao` (para cada "marketing plus", quando a peça entra em Revisão) | abre a peça no Marketing; **não** fica lida até a peça sair de Revisão |
 | `mk_aprovacao` | `mkAprovacao.enviarParaAprovacao` (para cada aprovador) | abre `AprovacaoModal`; **não** fica lida até haver decisão |
 | `mk_aprovado` / `mk_alteracoes` | `mkAprovacao.aprovar` / `pedirAlteracoes` (para a equipa de marketing) | fica lida e abre o conteúdo no Marketing |
 | `seguranca` | função SQL `seguranca_criar_alerta` (migração 075), para administradores | fica lida e navega para `link` (`/dashboard/registos?alertas=1`) |
 
-Pedidos `mk_aprovacao` cujo conteúdo já não está em `aprovacao` são marcados como lidos automaticamente. O aspeto de cada tipo está em `src/components/NotificationsPanel.jsx` (tipo desconhecido usa o de `project_created`).
+Pedidos `mk_aprovacao` cujo conteúdo já não está em `aprovacao` (e `mk_revisao` fora de `revisao`) são marcados como lidos automaticamente. Os tipos do sino estão em `TIPOS_SINO` (`utils/dashboardNotifications.js`).
+
+**Aviso fora do Início:** a barra lateral mostra no item **Início** um ponto e o número de notificações por ver (mesma regra do sino), com a mesma animação e som da Comunicação Interna quando o número sobe (ou notificação do Windows se a janela estiver escondida). Reconta a cada 45 s, ao voltar à janela e com o evento `bz-sino-mudou` (o Dashboard dispara-o sempre que a lista do sino muda). O aspeto de cada tipo está em `src/components/NotificationsPanel.jsx` (tipo desconhecido usa o de `project_created`).
 
 ## Comunicação: Fórum (feed)
 

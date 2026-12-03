@@ -128,7 +128,7 @@ export default {
         "Em cada notificação, carrega no botão principal (por exemplo **Abrir projeto** ou **Rever e aprovar**) para ir ao assunto.",
         "Carrega em **Lida** para a tirar da lista, ou em **Marcar todas como lidas**.",
       ],
-      nota: "Os pedidos de aprovação de conteúdos de marketing só desaparecem depois de aprovares ou pedires alterações.",
+      nota: "Os pedidos de aprovação de conteúdos de marketing só desaparecem depois de aprovares ou pedires alterações (e os de revisão quando o conteúdo sai de Revisão). Noutras páginas, o número de notificações por ver aparece no **Início** da barra lateral.",
     },
     {
       titulo: "Como adicionar um evento pessoal ao calendário",

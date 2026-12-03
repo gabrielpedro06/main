@@ -4,8 +4,8 @@
 //   números (horas do mês, projetos ativos, entidades, publicações do fórum),
 //   "continuar onde paraste", as minhas tarefas (Hoje / Próximas / Em análise),
 //   ponto (WidgetAssiduidade), equipa online (com medalhas) e aniversários.
-// Notificações (notificacoes_projetos, não lidas, tipos project_created,
-//   mk_aprovacao, mk_aprovado, mk_alteracoes, seguranca).
+// Notificações (notificacoes_projetos, não lidas, tipos em TIPOS_SINO de
+//   utils/dashboardNotifications.js). A barra lateral mostra a mesma contagem no "Início".
 // Atualiza ao focar a janela, a cada 90 s e com os eventos globais
 //   "task-logs-updated" e "project-notifications-updated".
 // Documentação: docs/modulos/comunicacao-e-dashboard.md
@@ -30,7 +30,7 @@ import { juntarPrivado } from "../utils/dadosPrivados";
 import { useMedalhasEquipa } from "../components/medalhas/useMedalhas";
 import NotificationsPanel from "../components/NotificationsPanel";
 import AprovacaoModal from "../components/marketing/AprovacaoModal";
-import { TIPOS_NOTIF_MK } from "../components/marketing/mkAprovacao";
+import { TIPOS_SINO, avisarSinoMudou } from "../utils/dashboardNotifications";
 import { gerarLembretesLeads } from "../components/crm/crm";
 import { clicavel } from "../utils/clicavel";
 import Janela from "../components/Janela";
@@ -223,14 +223,15 @@ export default function DashboardHome() {
                 .select("id, project_id, conteudo_id, titulo, mensagem, link, tipo, is_read, created_at, conteudo:marketing_conteudos(estado)")
                 .eq("user_id", user.id)
                 .eq("is_read", false)
-                .in("tipo", ["project_created", ...TIPOS_NOTIF_MK, "seguranca", "crm_lembrete", "crm_atribuida", "crm_reuniao", "absence_status_changed"])
+                .in("tipo", TIPOS_SINO)
                 .order("created_at", { ascending: false })
                 .limit(20);
 
             if (error) throw error;
             const rows = Array.isArray(data) ? data : [];
-            // Pedidos de aprovação já decididos por outra pessoa deixam de fazer sentido
-            const fechados = rows.filter((n) => n.tipo === "mk_aprovacao" && n.conteudo?.estado !== "aprovacao");
+            // Pedidos de aprovação já decididos / peças que já saíram de Revisão deixam de fazer sentido
+            const fechados = rows.filter((n) => (n.tipo === "mk_aprovacao" && n.conteudo?.estado !== "aprovacao")
+                || (n.tipo === "mk_revisao" && n.conteudo?.estado !== "revisao"));
             if (fechados.length) {
                 supabase
                     .from("notificacoes_projetos")
@@ -246,6 +247,9 @@ export default function DashboardHome() {
             setNotificationsLoading(false);
         }
     }
+
+    // A barra lateral ("Início") mostra a mesma contagem: avisa-a quando a lista muda
+    useEffect(() => { avisarSinoMudou(); }, [projectNotifications]);
 
     async function markProjectNotificationAsRead(notificationId) {
         if (!notificationId || !user?.id) return;
@@ -282,6 +286,11 @@ export default function DashboardHome() {
         // Pedido de aprovação: abre o modal; a notificação fecha quando houver decisão
         if (notificationItem.tipo === "mk_aprovacao" && notificationItem.conteudo_id) {
             setAprovacaoConteudoId(notificationItem.conteudo_id);
+            return;
+        }
+        // Pedido de revisão: abre a peça; a notificação fecha quando a peça sair de Revisão
+        if (notificationItem.tipo === "mk_revisao" && notificationItem.conteudo_id) {
+            navigate(`/dashboard/marketing?conteudo=${notificationItem.conteudo_id}`);
             return;
         }
         await markProjectNotificationAsRead(notificationItem.id);

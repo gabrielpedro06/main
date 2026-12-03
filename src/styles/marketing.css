@@ -360,6 +360,17 @@
 .mk-chip:active { transform: scale(0.95); }
 .mk-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .mk-chip.is-on { background: color-mix(in srgb, var(--c, var(--brand)) 12%, var(--sup-1)); border-color: color-mix(in srgb, var(--c, var(--brand)) 55%, #fff); color: color-mix(in srgb, var(--c, var(--brand)) 85%, var(--n-900)); box-shadow: 0 6px 14px -10px var(--c, var(--brand)); }
+/* Listas editáveis (ChipsEditaveis): Objetivo da comunicação, Editorias */
+.mk-chips > .mk-chips { display: contents; }
+.mk-chip.is-add { border-style: dashed; color: color-mix(in srgb, var(--brand) 75%, var(--n-700)); font-weight: 700; }
+.mk-chip.is-add.is-ghost { border-color: transparent; background: transparent; color: var(--mk-muted); }
+.mk-chip.is-add.is-done { border-style: solid; }
+.mk-chip-new { height: 32px; width: 170px; padding: 0 10px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--brand) 55%, #fff); background: var(--sup-1); color: var(--mk-ink); font: inherit; font-size: 0.8rem; font-weight: 700; outline: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 12%, transparent); }
+.mk-chip-edit { display: inline-flex; align-items: center; height: 32px; padding: 0 4px 0 2px; border-radius: 10px; border: 1px dashed var(--mk-field-line); background: var(--sup-1); }
+.mk-chip-edit input { width: 140px; height: 28px; padding: 0 8px; border: none; outline: none; background: transparent; color: var(--mk-ink); font: inherit; font-size: 0.8rem; font-weight: 700; }
+.mk-chip-edit:focus-within { border-color: color-mix(in srgb, var(--brand) 55%, #fff); }
+.mk-chip-edit button { width: 22px; height: 22px; display: grid; place-items: center; border: none; border-radius: 6px; background: transparent; color: var(--mk-muted); cursor: pointer; }
+.mk-chip-edit button:hover { color: var(--danger, #dc2626); background: color-mix(in srgb, #dc2626 10%, transparent); }
 
 .mk-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 40px; padding: 5px 8px; border-radius: 11px; border: 1px solid var(--mk-field-line); background: var(--mk-field); transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease; }
 .mk-tags:focus-within { background: var(--sup-1); border-color: color-mix(in srgb, var(--brand) 55%, #fff); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 12%, transparent); }

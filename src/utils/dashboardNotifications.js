@@ -2,6 +2,24 @@
 // Apesar do nome, a tabela é public.notificacoes_projetos (serve para todos os tipos).
 
 /**
+ * Tipos que aparecem no sino do Início (DashboardHome) e contam para o aviso no
+ * item "Início" da barra lateral (Sidebar). Um tipo novo tem de entrar aqui.
+ */
+export const TIPOS_SINO = [
+    "project_created",
+    "mk_revisao", "mk_aprovacao", "mk_aprovado", "mk_alteracoes",
+    "seguranca",
+    "crm_lembrete", "crm_atribuida", "crm_reuniao",
+    "absence_status_changed",
+];
+
+/** Evento para a barra lateral recontar (o sino abriu, leu ou fechou notificações). */
+export const EVENTO_SINO_MUDOU = "bz-sino-mudou";
+export const avisarSinoMudou = () => {
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(EVENTO_SINO_MUDOU));
+};
+
+/**
  * Insere uma notificação por destinatário em `notificacoes_projetos` e dispara
  * o evento `project-notifications-updated` para o sino recarregar.
  *

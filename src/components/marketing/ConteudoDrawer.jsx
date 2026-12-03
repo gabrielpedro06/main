@@ -3,15 +3,14 @@
 // Gravação: selects/chips/datas gravam logo (set); textos gravam no blur (commit)
 // e o que ficar por gravar é enviado ao fechar o painel (efeito de desmontagem).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import FancySelect from "../FancySelect";
 import { MarcaLogo } from "./MarcasModal";
 import GuiaPeek from "./GuiaPeek";
 import { I } from "./mkIcons";
-import { AutoText, Field, Chips, TagInput, Avatar, PersonaFace, PessoasPicker } from "./mkFields";
+import { AutoText, Field, Chips, ChipsEditaveis, TagInput, Avatar, PersonaFace, PessoasPicker } from "./mkFields";
 import Anexos from "./Anexos";
 import { CronoPainel } from "./Cronometro";
 import {
-  ETAPAS, ETAPA_INICIAL, estadoInfo, CANAIS, FORMATOS, OBJETIVOS, ESTRATEGIAS, EDITORIAS,
+  ETAPAS, ETAPA_INICIAL, estadoInfo, CANAIS, FORMATOS, ESTRATEGIAS, listaDaMarca,
   PRIORIDADES, METRICAS, AVALIACOES,
 } from "../../constants/marketing";
 import { toLocalInput, fromLocalInput, fmtData, tipoLink, urlSegura, termosEvitados } from "./mkUtils";
@@ -30,7 +29,7 @@ const SECCOES = [
 ];
 
 /** Campos de texto/número gravados no blur (os restantes gravam logo) */
-const CAMPOS_EDITAVEIS = ["titulo", "campanha", "variacoes", "cta_2", "notas", "headline", "briefing", "conceito", "design_ideia", "copies", "cta", "links", "alteracoes", "resultado", "verba", "verba_usada", "resultado_notas", "metricas", "url_publicacao", "utm_campaign"];
+const CAMPOS_EDITAVEIS = ["titulo", "campanha", "frente", "variacoes", "cta_2", "notas", "headline", "briefing", "conceito", "design_ideia", "copies", "cta", "links", "alteracoes", "resultado", "verba", "verba_usada", "resultado_notas", "metricas", "url_publicacao", "utm_campaign"];
 
 /* ---------- painel ---------- */
 
@@ -41,7 +40,7 @@ const CAMPOS_EDITAVEIS = ["titulo", "campanha", "variacoes", "cta_2", "notas", "
  * @param onAplicado só atualiza o estado local (a aprovação já gravou na BD)
  * @param secaoInicial secção para onde fazer scroll ao abrir (ex.: "aprovacao")
  */
-export default function ConteudoDrawer({ item, marca, perfis, userId, userNome, secaoInicial, onAplicado, sugestoesPilar = [], personas = [], frentes = [], campanhas = [], ofertas = [], turmas = [], regras = [], avisar, onPatch, onClose, onArquivar, onRestaurar, onEliminar, crono }) {
+export default function ConteudoDrawer({ item, marca, perfis, userId, userNome, secaoInicial, onAplicado, sugestoesPilar = [], personas = [], frentes = [], frentesEstrategia = [], onGuardarLista, onRenomearValor, campanhas = [], ofertas = [], turmas = [], regras = [], avisar, onPatch, onClose, onArquivar, onRestaurar, onEliminar, crono }) {
   const [draft, setD] = useState(item);
   // Estado, aprovação e datas podem mudar fora do painel (arrastar no quadro/calendário): vêm sempre do item
   const d = {
@@ -321,24 +320,28 @@ export default function ConteudoDrawer({ item, marca, perfis, userId, userNome, 
               <Field label="Formatos" wide>
                 <Chips multi options={FORMATOS} value={d.formato} onChange={(v) => set("formato", v)} />
               </Field>
-              <Field label="Objetivo da comunicação" wide>
-                <Chips multi options={OBJETIVOS} value={d.objetivo} onChange={(v) => set("objetivo", v)} />
+              <Field label="Objetivo da comunicação" wide hint="pode acrescentar opções">
+                <ChipsEditaveis options={listaDaMarca(marca, "objetivo")} value={d.objetivo} onChange={(v) => set("objetivo", v)} onLista={(l) => onGuardarLista?.("objetivo", l)} onRenomear={(a, b) => onRenomearValor?.("objetivo", a, b)} />
               </Field>
               <Field label="Etapa do funil" wide>
                 <Chips multi options={ESTRATEGIAS} value={d.estrategia} onChange={(v) => set("estrategia", v)} />
               </Field>
-              <Field label="Frente / objetivo" hint="da Estratégia">
-                {frentes.length ? (
-                  <FancySelect value={d.frente || ""} onChange={(v) => set("frente", v || null)} options={[{ value: "", label: "—" }, ...frentes.map((f) => ({ value: f, label: f }))]} placeholder="Escolher frente" />
-                ) : (
-                  <p className="mk-hint" style={{ margin: 0 }}>Defina objetivos no separador <b>Estratégia</b>.</p>
-                )}
+              <Field label="Objetivo da estratégia" hint={frentesEstrategia.length ? "escolha um macro ou escreva outro" : "escreva ou defina-os na Estratégia"}>
+                <input
+                  className="mk-input"
+                  list={`mk-frente-${item.id}`}
+                  value={d.frente || ""}
+                  placeholder={frentesEstrategia.length ? "Escolher ou escrever…" : "Ex.: Lançamento do curso X"}
+                  onChange={(e) => edit("frente", e.target.value)}
+                  onBlur={commit("frente")}
+                />
+                <datalist id={`mk-frente-${item.id}`}>{frentes.map((f) => <option key={f} value={f} />)}</datalist>
               </Field>
               <Field label="Pilares / arquétipos">
                 <TagInput value={Array.isArray(d.pilar) ? d.pilar : d.pilar ? [d.pilar] : []} onChange={(v) => set("pilar", v)} sugestoes={pilares} placeholder="Ex.: Sábio-Mentor" />
               </Field>
-              <Field label="Editorias" wide>
-                <Chips multi options={EDITORIAS} value={d.editoria} onChange={(v) => set("editoria", v)} />
+              <Field label="Editorias" wide hint="pode acrescentar ou mudar opções">
+                <ChipsEditaveis options={listaDaMarca(marca, "editoria")} value={d.editoria} onChange={(v) => set("editoria", v)} onLista={(l) => onGuardarLista?.("editoria", l)} onRenomear={(a, b) => onRenomearValor?.("editoria", a, b)} />
               </Field>
               <Field label="Cursos / serviços" wide hint="do catálogo (Recursos)">
                 {ofertas.length ? (
@@ -532,6 +535,15 @@ export default function ConteudoDrawer({ item, marca, perfis, userId, userNome, 
               <p className="mk-hint">Passe a ideia para o fluxo para a poder enviar para aprovação.</p>
             ) : (
               <div className="mk-stack">
+                {d.estado === "revisao" && (
+                  <div className="mk-aprov-box is-wait">
+                    <I.Clock size={18} />
+                    <div>
+                      <b>Em revisão</b>
+                      <span>Os colegas «marketing plus» foram avisados no Início. Depois de revisto, escolha quem aprova e envie para aprovação.</span>
+                    </div>
+                  </div>
+                )}
                 {d.estado === "aprovacao" && (
                   <div className="mk-aprov-box is-wait">
                     <I.Clock size={18} />
