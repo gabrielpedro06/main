@@ -528,7 +528,87 @@ export function buildFilename(m) {
   return parts.join("_").slice(0, 90);
 }
 
-/** Pasta no ZIP: "Ano/Categoria" (ex.: "2026/Faturas"). */
+const MESES_PASTA = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const pastaSegura = (s) => String(s || "").replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim();
+
+/**
+ * Pasta no ZIP: "Contabilidade/Cliente/Mês/Tipo de documento"
+ * (ex.: "Contabilidade/Padaria Silva/2026-03 Março/Faturas").
+ * Sem cliente → "Sem cliente"; sem data → "Sem data" (ou "AAAA sem mês").
+ * @param {object} m metadados (usa clienteNome, date, year, category)
+ */
 export function buildFolder(m) {
-  return [m.year || "Sem data", m.category || "Outros"].map((s) => String(s).replace(/[\\/:*?"<>|]+/g, "-")).join("/");
+  const mm = /^(\d{4})-(\d{2})/.exec(m.date || "");
+  const mes = mm && Number(mm[2]) >= 1 && Number(mm[2]) <= 12
+    ? `${mm[1]}-${mm[2]} ${MESES_PASTA[Number(mm[2]) - 1]}`
+    : m.year ? `${m.year} sem mês` : "Sem data";
+  return ["Contabilidade", pastaSegura(m.clienteNome) || "Sem cliente", mes, pastaSegura(m.category) || "Outros"].join("/");
+}
+
+// Formas jurídicas que não contam para comparar nomes ("Padaria Silva, Lda." = "PADARIA SILVA")
+const FORMAS_JURIDICAS = /\b(?:lda|limitada|s a|sa|unipessoal|sgps|crl|eirl)\b/g;
+
+/**
+ * Nome normalizado para comparar com o texto do documento: minúsculas, sem acentos
+ * nem pontuação, sem forma jurídica, com espaço no início e no fim (para procurar
+ * palavras inteiras com `includes(" nome ")`).
+ */
+export function normNomeCliente(s) {
+  const t = String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(FORMAS_JURIDICAS, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return t ? ` ${t} ` : "";
+}
+
+/**
+ * Índice de nomes dos clientes (marca e nome legal) para procurar no texto.
+ * Ignora nomes curtos (menos de 6 letras) para não apanhar palavras soltas;
+ * o mais comprido primeiro (o nome mais completo ganha).
+ * @param {Array<{ marca?: string, entidade?: string }>} clientes (cada um é devolvido tal como vem)
+ * @returns {Array<{ chave: string, cliente: object }>}
+ */
+export function indiceNomesClientes(clientes) {
+  const out = [];
+  const vistos = new Set();
+  (clientes || []).forEach((c) => {
+    [c.nome, c.entidade].forEach((n) => {
+      const chave = normNomeCliente(n);
+      if (chave.trim().replace(/ /g, "").length < 6) return;
+      const k = `${chave}|${c.chave}`;
+      if (vistos.has(k)) return;
+      vistos.add(k);
+      out.push({ chave, cliente: c });
+    });
+  });
+  return out.sort((a, b) => b.chave.length - a.chave.length);
+}
+
+/**
+ * A que cliente nosso pertence um documento (tabela `clientes`).
+ * Ordem: NIF do adquirente no QR (faturas de compra do cliente) → NIF do emitente
+ * (faturas emitidas pelo cliente) → outro NIF de cliente escrito no documento
+ * (extratos, pagamentos ao Estado, documentos sem QR) → nome do cliente (marca ou
+ * nome legal) escrito no documento.
+ * @param {object} meta  resultado de buildDocMeta (nif, nifCliente)
+ * @param {Array<{ text: string }>} pages
+ * @param {Map<string, object>} porNif clientes por NIF
+ * @param {Array<{ chave: string, cliente: object }>} [nomes] indiceNomesClientes(...)
+ * @returns {object|null} o cliente + `origem`: "adquirente" | "emitente" | "texto" | "nome"
+ */
+export function detetarCliente(meta, pages, porNif, nomes = []) {
+  const temNifs = porNif && porNif.size;
+  if (temNifs && meta.nifCliente && porNif.has(meta.nifCliente)) return { ...porNif.get(meta.nifCliente), origem: "adquirente" };
+  if (temNifs && meta.nif && porNif.has(meta.nif)) return { ...porNif.get(meta.nif), origem: "emitente" };
+  const texto = pages.map((p) => p.text || "").join("\n");
+  const achado = temNifs ? extractNifs(texto).find((n) => porNif.has(n)) : null;
+  if (achado) return { ...porNif.get(achado), origem: "texto" };
+  if (!nomes.length) return null;
+  const t = normNomeCliente(texto);
+  const porNome = t && nomes.find((n) => t.includes(n.chave));
+  return porNome ? { ...porNome.cliente, origem: "nome" } : null;
 }

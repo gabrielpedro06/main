@@ -1,17 +1,17 @@
 // Manual de utilizador — Organizador de PDFs. Conteúdo mostrado na página Ajuda (src/pages/Ajuda.jsx).
 export default {
   id: "organizador-pdf",
-  titulo: "Organizador de PDFs",
+  titulo: "Organização Contabilística",
   icone: "FileStack",
   rota: "/dashboard/organizador-pdf",
   papeis: undefined,
   resumo:
-    "Separa, identifica e arruma faturas e talões digitalizados. Carregas os PDFs, revês o que foi lido e descarregas um ZIP organizado por ano e categoria, com um resumo em Excel.",
+    "Separa, identifica e arruma faturas e talões digitalizados. Carregas os PDFs, revês o que foi lido e descarregas um ZIP organizado por cliente, mês e tipo de documento, com um resumo em Excel.",
   paginas: [
     {
       titulo: "Onde encontrar",
       texto:
-        "No menu lateral, abre o grupo **GESTÃO** e carrega em **Organizador de PDFs**. A página chama-se **Organizador de faturas** e está disponível para todos os colaboradores.",
+        "No menu lateral, abre o grupo **GESTÃO** e carrega em **Organização Contabilística**. A página está disponível para todos os colaboradores.",
     },
     {
       titulo: "Como funciona",
@@ -26,7 +26,7 @@ export default {
     {
       titulo: "Cartão de cada documento",
       texto:
-        "Cada documento mostra uma miniatura, o fornecedor, a **Data**, a **Categoria**, o **Nº documento**, o **Total (€)**, o **NIF** e o **Tipo**. As etiquetas indicam a origem dos dados: **QR fiscal**, **Lido do texto** ou **IA**. **Rever** indica campos a confirmar e **Duplicado** indica uma fatura repetida. Em baixo vês a pasta e o nome com que o ficheiro vai ficar no ZIP.",
+        "Cada documento mostra uma miniatura, o fornecedor, a **Data**, a **Categoria**, o **Nº documento**, o **Total (€)**, o **Cliente**, o **NIF** e o **Tipo**. As etiquetas indicam a origem dos dados: **QR fiscal**, **Lido do texto** ou **IA**. **Rever** indica campos a confirmar e **Duplicado** indica uma fatura repetida. Em baixo vês a pasta e o nome com que o ficheiro vai ficar no ZIP.",
     },
     {
       titulo: "Filtros",
@@ -36,7 +36,7 @@ export default {
     {
       titulo: "Estrutura do ZIP",
       texto:
-        "No fundo da página, abre **Estrutura do ZIP** para veres como os ficheiros vão ficar arrumados: uma pasta por ano, uma subpasta por categoria e o ficheiro resumo.csv.",
+        "No fundo da página, abre **Estrutura do ZIP** para veres como os ficheiros vão ficar arrumados: pasta **Contabilidade**, depois uma pasta por cliente, dentro uma por mês (ex.: 2026-03 Março) e dentro uma por tipo de documento (Faturas, Extratos bancários…), mais o ficheiro resumo.csv.",
     },
   ],
   tarefas: [
@@ -93,14 +93,24 @@ export default {
       nota: "Estas opções só aparecem quando há páginas em branco.",
     },
     {
+      titulo: "Como confirmar o cliente dos documentos",
+      passos: [
+        "Depois de carregares os PDFs, vê o aviso por cima da lista: diz se os documentos são todos do mesmo cliente ou de vários.",
+        "O cliente é encontrado pelo NIF: o do adquirente no QR fiscal, o do emitente ou outro NIF de cliente escrito no documento, cruzado com a lista de **Entidades**. Se não houver NIF, procura o **nome** do cliente (marca ou nome legal) no documento.",
+        "Em **Documentos sem cliente identificado vão para**, escolhe o cliente para os que não tiverem NIF (por exemplo talões de consumidor final).",
+        "Para mudar o cliente de um documento, escolhe outro no campo **Cliente** desse documento.",
+      ],
+      nota: "Ao lado de Cliente aparece de onde veio: QR, emitente, texto, nome, omissão ou à mão. Quando vem do **nome** fica a amarelo: confirma. Nomes muito curtos (menos de 6 letras) não são procurados, para não haver enganos.",
+    },
+    {
       titulo: "Como descarregar o ZIP",
       passos: [
         "Confirma que não há documentos para rever, ou que já os verificaste.",
         "Carrega em **Exportar ZIP**.",
-        "Abre o ficheiro descarregado: tem uma pasta por ano e categoria e o resumo.csv, que abre no Excel.",
+        "Abre o ficheiro descarregado: tem a pasta Contabilidade (cliente → mês → tipo de documento) e o resumo.csv, que abre no Excel.",
       ],
       nota:
-        "Cada PDF fica com um nome do tipo data, fornecedor, tipo e número. O resumo.csv lista todos os documentos com data, fornecedor, NIF, tipo, número, ATCUD, total, categoria, ficheiro e páginas.",
+        "Cada PDF fica com um nome do tipo data, fornecedor, tipo e número. O resumo.csv lista todos os documentos com cliente, NIF do cliente, data, fornecedor, NIF, tipo, número, ATCUD, total, categoria, ficheiro e páginas.",
     },
     {
       titulo: "Como começar de novo",

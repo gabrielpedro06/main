@@ -662,9 +662,9 @@ export default function Sidebar({ menuOpen, setMenuOpen, isMobile = false }) {
                   </li>
                 )}
                 <li className={isActive('/dashboard/organizador-pdf')}>
-                  <Link to="/dashboard/organizador-pdf" title={getSidebarTooltip("Organizador de PDFs")}>
+                  <Link to="/dashboard/organizador-pdf" title="Organização Contabilística">
                     <span className="icon"><Icons.File /></span>
-                    <span className="link-text">Organizador de PDFs</span>
+                    <span className="link-text">Org. Contabilística</span>
                   </Link>
                 </li>
                 {['admin'].includes(String(userProfile?.role || userProfile?.tipo || '').toLowerCase()) && (

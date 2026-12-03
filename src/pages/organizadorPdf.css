@@ -158,6 +158,25 @@
   background: var(--pdfo-soft); font: inherit; font-size: 0.86rem; font-weight: 600; color: var(--pdfo-text);
 }
 .pdfo-fields label.is-num input { text-align: right; font-variant-numeric: tabular-nums; }
+/* Cliente do documento (pasta Contabilidade/Cliente/…) */
+.pdfo-fields label.is-cliente { grid-column: span 2; }
+.pdfo-fields label.is-cliente.is-vazio > span,
+.pdfo-fields label.is-cliente.is-nome > span { color: var(--tx-92400e, #92400e); }
+
+/* Confirmação do cliente (todos os documentos do mesmo NIF?) */
+.pdfo-clientes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 14px; border-radius: 14px; font-size: 0.88rem; }
+.pdfo-clientes.is-ok { background: var(--lx-ecfdf5, #ecfdf5); color: var(--tx-166534, #166534); }
+.pdfo-clientes.is-warn { background: var(--lx-fffbeb, #fffbeb); color: var(--tx-92400e, #92400e); }
+.pdfo-clientes-txt { display: flex; align-items: center; gap: 10px; flex: 1 1 320px; font-weight: 600; }
+.pdfo-clientes-txt svg { flex: none; }
+.pdfo-clientes-lista { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; flex-basis: 100%; }
+.pdfo-clientes-lista li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, currentColor 10%, transparent); font-size: 0.8rem; }
+.pdfo-clientes-lista li span { opacity: 0.7; font-variant-numeric: tabular-nums; }
+.pdfo-clientes-lista li em { font-style: normal; font-weight: 800; }
+.pdfo-clientes-padrao { display: flex; align-items: center; gap: 8px; flex: 0 1 420px; font-size: 0.8rem; font-weight: 700; }
+.pdfo-clientes-padrao > span { white-space: nowrap; }
+.pdfo-clientes-padrao > :last-child { flex: 1; min-width: 180px; }
+
 .pdfo-ro strong { padding: 7px 0; font-size: 0.86rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pdfo input:focus, .pdfo select:focus { outline: none; border-color: var(--pdfo-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pdfo-accent) 18%, transparent); background: var(--sup-1); }
 

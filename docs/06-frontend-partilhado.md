@@ -295,7 +295,7 @@ Tudo corre no browser; só o texto **redigido** pode ir para a IA. Ver
 | `parseFiscalQr(raw)` | `faturasQr.js` | Lê o QR fiscal da AT (Portaria 195/2020): NIF emitente/cliente, tipo, data, nº, ATCUD, total. |
 | `inkStrip(canvas)`, `cropCanvas(canvas, strip)`, `findFiscalQr(canvas, strip?)` | `faturasQr.js` | Procura o QR na página (com jsQR), por zonas. |
 | `segmentPages(pages)` | `faturasQr.js` | `computeBreaks` corrigido pelo QR (mesmo QR = mesmo documento). |
-| `buildDocMeta(pages, learned?, clientNifs?)`, `buildFilename(meta)`, `buildFolder(meta)`, `headerName`, `TIPOS_DOC` | `faturasQr.js` | Metadados, nome (`data_Fornecedor_Tipo_Nº`) e pasta (`Ano/Categoria`) no ZIP. |
+| `buildDocMeta(pages, learned?, clientNifs?)`, `buildFilename(meta)`, `buildFolder(meta)`, `detetarCliente(meta, pages, porNif)`, `headerName`, `TIPOS_DOC` | `faturasQr.js` | Metadados, nome (`data_Fornecedor_Tipo_Nº`), pasta (`Contabilidade/Cliente/AAAA-MM Mês/Categoria`) no ZIP e cliente pelo NIF (adquirente → emitente → texto). |
 | `redigir(texto)` | `iaRedacao.js` | Tapa NIF de pessoas, NISS, IBAN, contas, cartões, emails, telemóveis e nomes antes de enviar à IA. Mantém NIF de empresas, valores e datas. |
 
 `pdfOrganizerEngine.js` também é importado pelo servidor (`api/organizador/ia.js`): não pode

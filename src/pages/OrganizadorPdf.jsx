@@ -1,10 +1,12 @@
 // =====================================================================
-// Organizador de PDFs (/dashboard/organizador-pdf; qualquer colaborador).
+// Organização Contabilística, antes "Organizador de PDFs" (/dashboard/organizador-pdf; qualquer colaborador).
 // Separa e identifica faturas/talões digitalizados, tudo no browser: texto do
 // PDF, QR fiscal da AT (utils/faturasQr.js) e OCR tesseract.js (por+eng).
 // Sessão guardada em IndexedDB ("bizin-pdf-organizer"); fornecedores aprendidos
 // em localStorage. "Pedir à IA" envia só TEXTO redigido (utils/iaRedacao.js)
-// para POST /api/organizador/ia. Exporta ZIP Ano/Categoria + resumo.csv.
+// para POST /api/organizador/ia. Exporta ZIP Contabilidade/Cliente/Mês/Tipo + resumo.csv.
+// Cliente de cada documento: NIF (adquirente no QR, emitente ou no texto) cruzado com a
+// tabela `clientes` (faturasQr.detetarCliente); pode ser mudado à mão por documento.
 // Documentação: docs/modulos/ferramentas.md
 // =====================================================================
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -46,6 +48,8 @@ import {
   buildDocMeta,
   buildFilename,
   buildFolder,
+  detetarCliente,
+  indiceNomesClientes,
   cropCanvas,
   findFiscalQr,
   inkStrip,
@@ -97,6 +101,17 @@ const STORE = "sessions";
 const STATE_KEY = "v2-state";
 const FILES_KEY = "v2-files";
 const LEARNED_KEY = "bz-pdf-fornecedores";
+
+// De onde veio o cliente de cada documento (faturasQr.detetarCliente)
+const ORIGEM_CLIENTE = {
+  adquirente: "NIF do adquirente no QR fiscal (fatura passada ao cliente)",
+  emitente: "NIF do emitente (documento emitido pelo cliente)",
+  texto: "NIF do cliente escrito no documento",
+  nome: "Nome do cliente (marca ou nome legal) escrito no documento: confirme",
+  padrao: "Sem NIF de cliente no documento: usado o cliente escolhido no topo",
+  manual: "Escolhido à mão",
+};
+const ORIGEM_CLIENTE_CURTA = { adquirente: "QR", emitente: "emitente", texto: "texto", nome: "nome", padrao: "omissão", manual: "à mão" };
 
 // ---------------- IndexedDB ----------------
 function openDb() {
@@ -377,6 +392,34 @@ function releaseDocs() {
 }
 
 // =====================================================================
+/** Uma pasta da "Estrutura do ZIP" (Contabilidade → Cliente → Mês → Tipo) com as subpastas e ficheiros. */
+function TreeNode({ node, depth }) {
+  return (
+    <div className="pdfo-tree-node">
+      <div className={`pdfo-tree-folder ${depth <= 1 ? "is-year" : ""}`}>
+        <FolderOpen size={depth <= 1 ? 17 : 15} /><strong>{node.name}</strong>
+        <em>{node.count} doc. · {fmtEur(node.total)}</em>
+      </div>
+      {(node.children.length > 0 || node.files.length > 0) && (
+        <div className="pdfo-tree-children">
+          {node.children.map((c) => <TreeNode key={c.path} node={c} depth={depth + 1} />)}
+          {node.files.length > 0 && (
+            <ul className="pdfo-tree-files">
+              {node.files.map((f) => (
+                <li key={f.doc.key} className={f.doc.meta.confidence !== "alta" ? "is-warn" : ""}>
+                  <span className="pdfo-tree-pdf">PDF</span>
+                  <span className="pdfo-tree-name" title={f.name}>{f.name}</span>
+                  <em>{f.doc.pages.length} pág. · {fmtEur(f.doc.meta.total)}</em>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function OrganizadorPdf() {
   const inputRef = useRef(null);
   const cancelRef = useRef(false);
@@ -392,8 +435,32 @@ export default function OrganizadorPdf() {
   const [zoom, setZoom] = useState(null);
   const [menu, setMenu] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  // Clientes (tabela `clientes`, só os que têm NIF): identificam a quem pertence cada documento
+  const [clientes, setClientes] = useState([]);
+  // Cliente para os documentos onde não se encontrou nenhum NIF de cliente ("" = nenhum)
+  const [clientePadrao, setClientePadrao] = useState("");
 
   const busy = Boolean(progress);
+
+  useEffect(() => {
+    let vivo = true;
+    supabase.from("clientes").select("id, marca, sigla, entidade, nif").order("marca").limit(5000)
+      .then(({ data, error }) => {
+        if (!vivo || error) return;
+        setClientes((data || [])
+          .map((c) => {
+            const nif = String(c.nif || "").replace(/\D/g, "");
+            const valido = /^\d{9}$/.test(nif);
+            // chave: o NIF; clientes sem NIF (só reconhecidos pelo nome) usam o id
+            return { id: c.id, chave: valido ? nif : `id:${c.id}`, nif: valido ? nif : "", nome: (c.marca || c.entidade || c.sigla || "").trim(), entidade: (c.entidade || "").trim() };
+          })
+          .filter((c) => c.nome));
+      });
+    return () => { vivo = false; };
+  }, []);
+  const clientesPorNif = useMemo(() => new Map(clientes.filter((c) => c.nif).map((c) => [c.nif, c])), [clientes]);
+  const clientesPorChave = useMemo(() => new Map(clientes.map((c) => [c.chave, c])), [clientes]);
+  const nomesClientes = useMemo(() => indiceNomesClientes(clientes), [clientes]);
 
   // Pré-visualização: fecha com Esc e não deixa a página de trás fazer scroll
   const zoomOpen = Boolean(zoom);
@@ -432,6 +499,7 @@ export default function OrganizadorPdf() {
           setFiles(saved);
           setPages(state.pages || []);
           setOverrides(state.overrides || {});
+          setClientePadrao(state.clientePadrao || "");
         }
       })
       .catch(() => {})
@@ -442,10 +510,10 @@ export default function OrganizadorPdf() {
   useEffect(() => {
     if (!ready || busy) return undefined;
     const t = window.setTimeout(() => {
-      dbPut(STATE_KEY, { pages, overrides, savedAt: Date.now() }).catch(() => {});
+      dbPut(STATE_KEY, { pages, overrides, clientePadrao, savedAt: Date.now() }).catch(() => {});
     }, 500);
     return () => window.clearTimeout(t);
-  }, [pages, overrides, ready, busy]);
+  }, [pages, overrides, clientePadrao, ready, busy]);
 
   useEffect(() => {
     if (!ready) return;
@@ -486,6 +554,16 @@ export default function OrganizadorPdf() {
           if (!m.missing.length) m.confidence = "alta";
         }
         if (o.aiDuvida) m.confidence = "media";
+        // Cliente: escolhido à mão (o.clienteNif = chave do cliente; "" = nenhum) > NIF ou nome
+        // encontrado no documento > cliente por omissão
+        const clienteAuto = detetarCliente(m, g.pages, clientesPorNif, nomesClientes);
+        const padrao = clientesPorChave.get(clientePadrao) || null;
+        let cliente;
+        if (o.clienteNif !== undefined) cliente = o.clienteNif ? { ...(clientesPorChave.get(o.clienteNif) || { chave: o.clienteNif, nif: o.clienteNif, nome: o.clienteNif }), origem: "manual" } : null;
+        else cliente = clienteAuto || (padrao ? { ...padrao, origem: "padrao" } : null);
+        m.cliente = cliente;
+        m.clienteAuto = clienteAuto;
+        m.clienteNome = cliente?.nome || "";
         return { ...g, meta: m, filename: o.filename || buildFilename(m), folder: buildFolder(m) };
       });
     const seen = new Map();
@@ -493,7 +571,24 @@ export default function OrganizadorPdf() {
       if (d.meta.atcud) seen.set(d.meta.atcud, (seen.get(d.meta.atcud) || 0) + 1);
     });
     return list.map((d, i) => ({ ...d, index: i, duplicate: Boolean(d.meta.atcud && seen.get(d.meta.atcud) > 1) }));
-  }, [pages, overrides, learned]);
+  }, [pages, overrides, learned, clientesPorNif, clientesPorChave, nomesClientes, clientePadrao]);
+
+  /**
+   * Confirmação do cliente: quantos documentos de cada cliente (pelo NIF ou nome
+   * encontrado em cada um) e quantos sem cliente. Mais de um cliente → aviso no topo.
+   */
+  const resumoClientes = useMemo(() => {
+    const porCliente = new Map();
+    let semCliente = 0;
+    docs.forEach((d) => {
+      const c = d.meta.cliente;
+      if (!c) { semCliente += 1; return; }
+      const e = porCliente.get(c.chave) || { ...c, n: 0 };
+      e.n += 1;
+      porCliente.set(c.chave, e);
+    });
+    return { lista: [...porCliente.values()].sort((a, b) => b.n - a.n), semCliente };
+  }, [docs]);
 
   const stats = useMemo(() => ({
     docs: docs.length,
@@ -506,29 +601,36 @@ export default function OrganizadorPdf() {
     total: docs.reduce((s, d) => s + (Number(d.meta.total) || 0), 0),
   }), [docs, pages]);
 
-  // Estrutura do ZIP: Ano → Categoria → ficheiros (com nomes repetidos numerados, como na exportação)
+  // Estrutura do ZIP: Contabilidade → Cliente → Mês → Tipo de documento → ficheiros
+  // (com nomes repetidos numerados, como na exportação). Nós: { name, path, children, files, count, total }
   const tree = useMemo(() => {
-    const years = new Map();
+    const root = { name: "", path: "", children: new Map(), files: [] };
     const used = new Set();
     docs.forEach((d) => {
-      const [year, category] = d.folder.split("/");
       let name = `${d.filename}.pdf`;
       for (let n = 2; used.has(`${d.folder}/${name}`.toLowerCase()); n += 1) name = `${d.filename} (${n}).pdf`;
       used.add(`${d.folder}/${name}`.toLowerCase());
-      if (!years.has(year)) years.set(year, new Map());
-      const cats = years.get(year);
-      if (!cats.has(category)) cats.set(category, []);
-      cats.get(category).push({ name, doc: d });
-    });
-    const sum = (list) => list.reduce((s, f) => s + (Number(f.doc.meta.total) || 0), 0);
-    return [...years.entries()]
-      .sort((a, b) => b[0].localeCompare(a[0]))
-      .map(([year, cats]) => {
-        const categories = [...cats.entries()]
-          .sort((a, b) => a[0].localeCompare(b[0]))
-          .map(([category, files]) => ({ category, files: files.sort((a, b) => a.name.localeCompare(b.name)), total: sum(files) }));
-        return { year, categories, count: categories.reduce((s, c) => s + c.files.length, 0), total: categories.reduce((s, c) => s + c.total, 0) };
+      let node = root;
+      d.folder.split("/").forEach((part) => {
+        if (!node.children.has(part)) node.children.set(part, { name: part, path: node.path ? `${node.path}/${part}` : part, children: new Map(), files: [] });
+        node = node.children.get(part);
       });
+      node.files.push({ name, doc: d });
+    });
+    // "Sem cliente" / "Sem data" vão para o fim; meses do mais recente para o mais antigo
+    const ordem = (depth) => (a, b) => {
+      const sa = /^Sem /.test(a.name), sb = /^Sem /.test(b.name);
+      if (sa !== sb) return sa ? 1 : -1;
+      return depth === 2 ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name, "pt");
+    };
+    const fechar = (node, depth) => {
+      const children = [...node.children.values()].map((c) => fechar(c, depth + 1)).sort(ordem(depth + 1));
+      const files = node.files.sort((a, b) => a.name.localeCompare(b.name));
+      const count = files.length + children.reduce((s, c) => s + c.count, 0);
+      const total = files.reduce((s, f) => s + (Number(f.doc.meta.total) || 0), 0) + children.reduce((s, c) => s + c.total, 0);
+      return { name: node.name, path: node.path, children, files, count, total };
+    };
+    return fechar(root, -1).children;
   }, [docs]);
   const [treeOpen, setTreeOpen] = useState(true);
 
@@ -869,7 +971,7 @@ export default function OrganizadorPdf() {
   }
 
   // ---------------- Exportação ----------------
-  /** Gera um PDF por documento (pdf-lib, com rotação) num ZIP Ano/Categoria + resumo.csv (;, BOM). */
+  /** Gera um PDF por documento (pdf-lib, com rotação) num ZIP Contabilidade/Cliente/Mês/Tipo + resumo.csv (;, BOM). */
   async function exportZip() {
     if (!docs.length || busy) return;
     setMenu(false);
@@ -882,7 +984,7 @@ export default function OrganizadorPdf() {
         return sources.get(f.id);
       };
       const used = new Set();
-      const rows = [["Data", "Fornecedor", "NIF fornecedor", "Tipo", "Número", "ATCUD", "Total (EUR)", "Categoria", "Ficheiro", "Páginas"]];
+      const rows = [["Cliente", "NIF cliente", "Data", "Fornecedor", "NIF fornecedor", "Tipo", "Número", "ATCUD", "Total (EUR)", "Categoria", "Ficheiro", "Páginas"]];
 
       for (let i = 0; i < docs.length; i += 1) {
         const d = docs[i];
@@ -901,7 +1003,7 @@ export default function OrganizadorPdf() {
         zip.file(path, await out.save());
         const m = d.meta;
         const total = m.total == null || Number.isNaN(Number(m.total)) ? "" : Number(m.total).toFixed(2).replace(".", ",");
-        rows.push([m.date, m.entity, m.nif, TIPOS_DOC[m.tipo] || m.tipo || m.category, m.numero, m.atcud, total, m.category, path, String(d.pages.length)]);
+        rows.push([m.cliente?.nome || "", m.cliente?.nif || "", m.date, m.entity, m.nif, TIPOS_DOC[m.tipo] || m.tipo || m.category, m.numero, m.atcud, total, m.category, path, String(d.pages.length)]);
       }
       const csv = String.fromCharCode(0xfeff) + rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
       zip.file("resumo.csv", csv);
@@ -911,7 +1013,8 @@ export default function OrganizadorPdf() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `documentos-organizados-${new Date().toISOString().slice(0, 10)}.zip`;
+      const umCliente = resumoClientes.lista.length === 1 && !resumoClientes.semCliente ? resumoClientes.lista[0].nome : "";
+      a.download = `contabilidade${umCliente ? `-${umCliente.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, "_")}` : ""}-${new Date().toISOString().slice(0, 10)}.zip`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -944,12 +1047,12 @@ export default function OrganizadorPdf() {
         <span className="pdfo-hero-ico" aria-hidden="true"><FolderTree size={26} /></span>
         <div className="pdfo-hero-text">
           <span className="pdfo-eyebrow">Ferramenta</span>
-          <h1>Organizador de faturas</h1>
+          <h1>Organização Contabilística</h1>
           <p>Separa, identifica e arruma faturas e talões digitalizados.</p>
         </div>
         <ul className="pdfo-hero-badges">
           <li><QrCode size={14} /> Lê o QR fiscal da AT</li>
-          <li><Download size={14} /> ZIP por ano e categoria</li>
+          <li><Download size={14} /> ZIP por cliente, mês e tipo</li>
           <li className="is-lock"><Lock size={14} /> 100% local · nada é enviado</li>
         </ul>
       </header>
@@ -1005,7 +1108,7 @@ export default function OrganizadorPdf() {
           <ol className="pdfo-how">
             <li><QrCode size={16} /> Lê o QR fiscal de cada fatura</li>
             <li><Layers size={16} /> Separa e dá nome a cada documento</li>
-            <li><Download size={16} /> Exporta ZIP por ano/categoria + resumo.csv</li>
+            <li><Download size={16} /> Exporta ZIP por cliente/mês/tipo + resumo.csv</li>
           </ol>
         </button>
       )}
@@ -1043,6 +1146,37 @@ export default function OrganizadorPdf() {
               </div>
               <button type="button" className="pdfo-btn is-primary" onClick={exportZip} disabled={busy}><Download size={15} /> Exportar ZIP</button>
             </div>
+          </section>
+
+          {/* Confirmação do cliente: todos os documentos são do mesmo cliente? */}
+          <section className={`pdfo-clientes ${resumoClientes.lista.length > 1 || resumoClientes.semCliente ? "is-warn" : "is-ok"}`}>
+            <div className="pdfo-clientes-txt">
+              {resumoClientes.lista.length > 1 ? <AlertTriangle size={17} /> : resumoClientes.lista.length === 1 && !resumoClientes.semCliente ? <CheckCircle2 size={17} /> : <AlertTriangle size={17} />}
+              <span>
+                {resumoClientes.lista.length === 0
+                  ? "Não encontrámos o NIF nem o nome de nenhum cliente nestes documentos. Escolha o cliente abaixo ou em cada documento."
+                  : resumoClientes.lista.length === 1 && !resumoClientes.semCliente
+                    ? <>Todos os documentos são de <b>{resumoClientes.lista[0].nome}</b>{resumoClientes.lista[0].nif ? ` (NIF ${resumoClientes.lista[0].nif})` : ""}.</>
+                    : resumoClientes.lista.length > 1
+                      ? <>Atenção: estes documentos são de <b>{resumoClientes.lista.length} clientes diferentes</b>. Cada um vai para a pasta do seu cliente; confirme abaixo.</>
+                      : <>Cliente: <b>{resumoClientes.lista[0].nome}</b>, mas há documentos sem cliente identificado.</>}
+              </span>
+            </div>
+            {(resumoClientes.lista.length > 1 || resumoClientes.semCliente > 0) && (
+              <ul className="pdfo-clientes-lista">
+                {resumoClientes.lista.map((c) => (
+                  <li key={c.chave}><b>{c.nome}</b> {c.nif && <span>{c.nif}</span>} <em>{c.n} doc.</em></li>
+                ))}
+                {resumoClientes.semCliente > 0 && <li className="is-sem"><b>Sem cliente</b> <em>{resumoClientes.semCliente} doc.</em></li>}
+              </ul>
+            )}
+            <label className="pdfo-clientes-padrao">
+              <span>Documentos sem cliente identificado vão para</span>
+              <SelectModerno value={clientePadrao} onChange={(e) => setClientePadrao(e.target.value)}>
+                <option value="">Sem cliente</option>
+                {clientes.map((c) => <option key={c.chave} value={c.chave}>{c.nome}{c.nif ? ` · ${c.nif}` : " · sem NIF"}</option>)}
+              </SelectModerno>
+            </label>
           </section>
 
           <nav className="pdfo-tabs" role="tablist">
@@ -1111,6 +1245,19 @@ export default function OrganizadorPdf() {
                           }}
                         />
                       </label>
+                      <label className={`is-cliente ${!m.cliente ? "is-vazio" : m.cliente.origem === "nome" ? "is-nome" : ""}`}>
+                        <span title={ORIGEM_CLIENTE[m.cliente?.origem] || "Nenhum NIF de cliente encontrado neste documento"}>
+                          Cliente{m.cliente?.origem ? ` · ${ORIGEM_CLIENTE_CURTA[m.cliente.origem]}` : ""}
+                        </span>
+                        <SelectModerno
+                          value={m.cliente?.chave || ""}
+                          onChange={(e) => setField(d.key, { clienteNif: e.target.value })}
+                        >
+                          <option value="">Sem cliente</option>
+                          {m.cliente && !clientesPorChave.has(m.cliente.chave) && <option value={m.cliente.chave}>{m.cliente.nome}</option>}
+                          {clientes.map((c) => <option key={c.chave} value={c.chave}>{c.nome}{c.nif ? ` · ${c.nif}` : " · sem NIF"}</option>)}
+                        </SelectModerno>
+                      </label>
                       <div className="pdfo-ro"><span>NIF</span><strong>{m.nif || "—"}</strong></div>
                       <div className="pdfo-ro"><span>Tipo</span><strong>{m.tipoLabel || "—"}</strong></div>
                     </div>
@@ -1167,33 +1314,7 @@ export default function OrganizadorPdf() {
             </button>
             {treeOpen && (
               <div className="pdfo-tree-body">
-                {tree.map((y) => (
-                  <div key={y.year} className="pdfo-tree-node">
-                    <div className="pdfo-tree-folder is-year">
-                      <FolderOpen size={17} /><strong>{y.year}</strong>
-                      <em>{y.count} doc. · {fmtEur(y.total)}</em>
-                    </div>
-                    <div className="pdfo-tree-children">
-                      {y.categories.map((c) => (
-                        <div key={c.category} className="pdfo-tree-node">
-                          <div className="pdfo-tree-folder">
-                            <FolderOpen size={15} /><strong>{c.category}</strong>
-                            <em>{c.files.length} doc. · {fmtEur(c.total)}</em>
-                          </div>
-                          <ul className="pdfo-tree-files">
-                            {c.files.map((f) => (
-                              <li key={f.doc.key} className={f.doc.meta.confidence !== "alta" ? "is-warn" : ""}>
-                                <span className="pdfo-tree-pdf">PDF</span>
-                                <span className="pdfo-tree-name" title={f.name}>{f.name}</span>
-                                <em>{f.doc.pages.length} pág. · {fmtEur(f.doc.meta.total)}</em>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+                {tree.map((n) => <TreeNode key={n.path} node={n} depth={0} />)}
                 <div className="pdfo-tree-folder is-csv">
                   <FileText size={15} /><strong>resumo.csv</strong>
                   <em>lista de todos os documentos (abre no Excel)</em>

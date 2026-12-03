@@ -1,4 +1,4 @@
-# Ferramentas: TransferGest, Organizador de PDFs e Ativos TI
+# Ferramentas: TransferGest, Organização Contabilística (Organizador de PDFs) e Ativos TI
 
 - `src/pages/TransferGest.jsx` — `/dashboard/transfergest`
 - `src/pages/OrganizadorPdf.jsx` — `/dashboard/organizador-pdf`
@@ -47,7 +47,7 @@ Estados: `novo` → `contactado` → `reuniao`, ou `cancelado`.
 - Opção "marcar como contactado" após envio (com a data de hoje).
 - O resumo devolvido lista enviados e falhados com o motivo.
 
-## Organizador de PDFs
+## Organização Contabilística (Organizador de PDFs)
 
 Separa, identifica e arruma faturas/talões digitalizados. Acessível a qualquer colaborador autenticado (rota sem restrição; aparece na sidebar a todos).
 
@@ -87,7 +87,9 @@ Nenhuma imagem sai do computador. A redação é feita **só no browser** — o 
 
 ### Exportação
 
-ZIP `documentos-organizados-AAAA-MM-DD.zip` com `Ano/Categoria/<data>_<Fornecedor>_<Tipo>_<Número>.pdf` (nomes repetidos numerados) e `resumo.csv` (`;`, UTF-8 com BOM): data, fornecedor, NIF, tipo, nº, ATCUD, total, categoria, ficheiro, páginas.
+ZIP `contabilidade[-<Cliente>]-AAAA-MM-DD.zip` (nome do cliente só se forem todos do mesmo) com `Contabilidade/<Cliente>/<AAAA-MM Mês>/<Categoria>/<data>_<Fornecedor>_<Tipo>_<Número>.pdf` (nomes repetidos numerados; sem cliente → `Sem cliente`, sem data → `Sem data` ou `AAAA sem mês`) e `resumo.csv` (`;`, UTF-8 com BOM): cliente, NIF cliente, data, fornecedor, NIF, tipo, nº, ATCUD, total, categoria, ficheiro, páginas.
+
+**Cliente de cada documento** (desde 03/12/2026): a página lê `clientes (marca, sigla, entidade, nif)`; `faturasQr.detetarCliente` procura, por ordem, o NIF do adquirente no QR (campo B), o NIF do emitente, qualquer NIF de cliente no texto e, por fim, o **nome** do cliente (`marca` ou `entidade`, normalizados sem acentos, pontuação nem forma jurídica — Lda, S.A., Unipessoal…; só nomes com 6+ letras; o mais comprido ganha) escrito no documento (`normNomeCliente`, `indiceNomesClientes`). Clientes sem NIF entram só pelo nome (chave `id:<id>`). Pode ser mudado à mão por documento (`overrides[key].clienteNif`, `""` = nenhum). Os documentos sem NIF de cliente usam o "cliente por omissão" escolhido no topo (`clientePadrao`, guardado na sessão IndexedDB). Um aviso no topo diz se são todos do mesmo cliente, de vários (com a contagem por cliente) ou se há documentos sem cliente. Os NIFs da tabela `clientes` só são lidos do Supabase; nenhum dado dos documentos sai do computador.
 
 ## Ativos TI
 

@@ -42,7 +42,7 @@ const PAGE_TITLES = [
   ["/dashboard/modelos", "Modelos"],
   ["/dashboard/cursos", "Cursos"],
   ["/dashboard/acoes-formacao", "Ações de Formação"],
-  ["/dashboard/organizador-pdf", "Organizador de PDFs"],
+  ["/dashboard/organizador-pdf", "Organização Contabilística"],
   ["/dashboard/ajuda", "Ajuda"],
   ["/dashboard/marketing", "Marketing"],
   ["/dashboard/registos", "Registos"],

@@ -25,7 +25,7 @@ Documentação técnica da aplicação interna da Bizin. Foi escrita para que qu
 | [Clientes e comercial](modulos/clientes-e-comercial.md) | Clientes, Leads, Propostas (comerciais/financiamento/formação), programas, cursos, ações de formação |
 | [Marketing](modulos/marketing.md) | Marcas, estratégia, personas, fluxo, calendário editorial, aprovação, IA, campanhas |
 | [Comunicação e dashboard](modulos/comunicacao-e-dashboard.md) | Início, notificações, Fórum/chat, presença, avisos |
-| [Ferramentas](modulos/ferramentas.md) | TransferGest, Organizador de PDF, Ativos TI |
+| [Ferramentas](modulos/ferramentas.md) | TransferGest, Organização Contabilística (Organizador de PDF), Ativos TI |
 
 ## Problemas conhecidos
 

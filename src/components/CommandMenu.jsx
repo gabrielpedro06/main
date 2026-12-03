@@ -37,7 +37,7 @@ const PAGINAS = [
   { rota: "/dashboard/modelos", titulo: "Modelos de projetos", extra: "templates" },
   { rota: "/dashboard/cursos", titulo: "Cursos", extra: "formação" },
   { rota: "/dashboard/acoes-formacao", titulo: "Ações de Formação" },
-  { rota: "/dashboard/organizador-pdf", titulo: "Organizador de PDFs" },
+  { rota: "/dashboard/organizador-pdf", titulo: "Organização Contabilística", extra: "organizador de pdfs faturas" },
   { rota: "/dashboard/ajuda", titulo: "Ajuda", extra: "manual" },
   { rota: "/dashboard/rh", titulo: "Recursos Humanos", extra: "rh processamento assiduidade kms", papeis: GESTAO },
   { rota: "/dashboard/leads", titulo: "Leads", extra: "campanhas", papeis: [...GESTAO, "marketing"] },
