@@ -43,7 +43,7 @@ const PAGINAS = [
   { rota: "/dashboard/leads", titulo: "Leads", extra: "campanhas", papeis: [...GESTAO, "marketing"] },
   { rota: "/dashboard/marketing", titulo: "Marketing", papeis: [...GESTAO, "marketing", "marketing plus"] },
   { rota: "/dashboard/transfergest", titulo: "TransferGest", papeis: GESTAO },
-  { rota: "/dashboard/ativos-ti", titulo: "Ativos TI", extra: "equipamentos inventário software", papeis: [...GESTAO, "marketing plus"] },
+  { rota: "/dashboard/ativos-ti", titulo: "Ativos TI", extra: "equipamentos inventário software credenciais acessos palavras-passe" },
   { rota: "/dashboard/propostas", titulo: "Propostas comerciais", papeis: ADMIN },
   { rota: "/dashboard/admin", titulo: "Administração", extra: "admin utilizadores contas", papeis: ADMIN },
   { rota: "/dashboard/registos", titulo: "Registos", extra: "audit log atividade", papeis: ADMIN },

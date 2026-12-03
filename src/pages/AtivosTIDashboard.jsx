@@ -1,5 +1,7 @@
 // =====================================================================
-// Ativos TI (/dashboard/ativos-ti; admin, administrador, gestor, marketing plus).
+// Ativos TI (/dashboard/ativos-ti). Equipamentos, software e painel: admin, administrador,
+// gestor, marketing plus. Separador Acessos: todos (migração 091): cada um vê as credenciais
+// que criou e as que um admin lhe atribuiu (acessos_partilhas); os admins veem e atribuem tudo.
 // Inventário de equipamentos (equipamentos), software/licenças (software) e
 // acessos a plataformas (acessos; palavra-passe no cofre — utils/cofre.js).
 // Separadores: painel, equip_ativos, equip_inativos, software, acessos.
@@ -15,6 +17,7 @@ import { guardarPalavraPasse, revelarPalavraPasse, semPalavraPasse } from "../ut
 import "../styles/ativos-ti.css";
 import { registarEvento } from "../utils/registarEvento";
 import SelectModerno from "../components/SelectModerno";
+import { useAuth } from "../context/AuthContext";
 
 /* ------------------------------------------------------------------ */
 /* Ícones SVG                                                         */
@@ -308,7 +311,12 @@ function StackBar({ data, onPick }) {
 /* Página principal                                                   */
 /* ------------------------------------------------------------------ */
 export default function AtivosTIDashboard() {
-  const [tab, setTab] = useState("painel");
+  const { user, userProfile } = useAuth() || {};
+  const papel = String(userProfile?.role || userProfile?.tipo || "").toLowerCase();
+  const isAdmin = ["admin", "administrador"].includes(papel);
+  // Equipamentos, software e painel continuam só para a gestão de TI; os outros só têm "Acessos"
+  const isGestaoTI = isAdmin || ["gestor", "marketing plus"].includes(papel);
+  const [tab, setTab] = useState(isGestaoTI ? "painel" : "acessos");
   const [query, setQuery] = useState("");
   const [filtroEstadoEquip, setFiltroEstadoEquip] = useState("todos");
   const [filtroEstadoAcesso, setFiltroEstadoAcesso] = useState("todos");
@@ -335,6 +343,9 @@ export default function AtivosTIDashboard() {
   const [equipamentos, setEquipamentos] = useState([]);
   const [software, setSoftware] = useState([]);
   const [acessos, setAcessos] = useState([]);
+  // Quem mais vê cada credencial (acesso_id → [user_id]), atribuído pelos admins
+  const [partilhas, setPartilhas] = useState({});
+  const [buscaPartilha, setBuscaPartilha] = useState("");
   const [utilizadores, setUtilizadores] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -425,7 +436,7 @@ export default function AtivosTIDashboard() {
     estado: "ativo",
     licenca_chave: "",
   };
-  const initAcesso = { nome_plataforma: "", url: "", username: "", password: "", estado: "ativo" };
+  const initAcesso = { nome_plataforma: "", url: "", username: "", password: "", estado: "ativo", partilhas: [] };
 
   const [formEquip, setFormEquip] = useState(initEquip);
   const [formSoftware, setFormSoftware] = useState(initSoftware);
@@ -433,16 +444,26 @@ export default function AtivosTIDashboard() {
 
   const carregarDados = useCallback(async () => {
     try {
-      const [equipResult, softwareResult, acessosResult, perfisResult] = await Promise.all([
-        supabase.from("equipamentos").select("*").order("created_at", { ascending: false }),
-        supabase.from("software").select("*").order("created_at", { ascending: false }),
+      const vazio = Promise.resolve({ data: [], error: null });
+      const [equipResult, softwareResult, acessosResult, perfisResult, partilhasResult] = await Promise.all([
+        isGestaoTI ? supabase.from("equipamentos").select("*").order("created_at", { ascending: false }) : vazio,
+        isGestaoTI ? supabase.from("software").select("*").order("created_at", { ascending: false }) : vazio,
+        // As regras da BD (091) só devolvem as credenciais que a pessoa pode ver
         supabase.from("acessos").select("*").order("nome_plataforma", { ascending: true }),
         supabase.from("profiles").select("id, nome, avatar_url").eq("ativo", true),
+        supabase.from("acessos_partilhas").select("acesso_id, user_id"),
       ]);
       if (equipResult.data) setEquipamentos(equipResult.data);
       if (softwareResult.data) setSoftware(softwareResult.data);
       if (acessosResult.data) setAcessos(semPalavraPasse(acessosResult.data, "acessos"));
       if (perfisResult.data) setUtilizadores(perfisResult.data);
+      if (partilhasResult.data) {
+        const mapa = {};
+        for (const p of partilhasResult.data) (mapa[p.acesso_id] ||= []).push(p.user_id);
+        setPartilhas(mapa);
+      } else if (partilhasResult.error) {
+        console.warn("Partilhas dos acessos indisponíveis (migração 091 por correr?):", partilhasResult.error.message);
+      }
       if (equipResult.error) throw equipResult.error;
       if (softwareResult.error) throw softwareResult.error;
       if (acessosResult.error) throw acessosResult.error;
@@ -453,7 +474,15 @@ export default function AtivosTIDashboard() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [isGestaoTI]);
+
+  // O perfil pode chegar depois da página: quem não é da gestão de TI fica sempre em "Acessos"
+  useEffect(() => {
+    if (userProfile && !isGestaoTI && tab !== "acessos") setTab("acessos");
+  }, [userProfile, isGestaoTI, tab]);
+
+  /** O dono da credencial ou um admin pode editar/inativar; os restantes só veem e copiam. */
+  const podeEditarAcesso = (a) => isAdmin || Boolean(a?.dono_id && a.dono_id === user?.id);
 
   useEffect(() => { carregarDados(); }, [carregarDados]);
 
@@ -462,7 +491,7 @@ export default function AtivosTIDashboard() {
   }, [equipView]);
 
   async function handleNovo() {
-    const tipo = tab === "acessos" ? "acesso" : tab === "software" ? "software" : "equipamento";
+    const tipo = !isGestaoTI || tab === "acessos" ? "acesso" : tab === "software" ? "software" : "equipamento";
     if (tab === "equip_inativos") setTab("equip_ativos");
     setModalType(tipo);
     setEditingId(null);
@@ -531,6 +560,7 @@ export default function AtivosTIDashboard() {
         username: registo.username || "",
         password: "", // em branco = manter a atual (a palavra-passe está no cofre)
         estado: registo.estado || "ativo",
+        partilhas: partilhas[registo.id] || [],
       });
     }
     setIsClosingPanel(false);
@@ -641,7 +671,7 @@ export default function AtivosTIDashboard() {
         if (error) throw error;
       } else {
         // A palavra-passe vai para o cofre; a tabela só guarda o resto
-        const { password: novaSenha, ...dadosAcesso } = formAcesso;
+        const { password: novaSenha, partilhas: partilhasForm, ...dadosAcesso } = formAcesso;
         if (!editingId && !novaSenha) throw new Error("Indique a palavra-passe.");
         const { data: gravado, error } = editingId
           ? await supabase.from("acessos").update(dadosAcesso).eq("id", editingId).select("id").single()
@@ -650,6 +680,21 @@ export default function AtivosTIDashboard() {
         if (novaSenha) {
           await guardarPalavraPasse("acessos", gravado.id, novaSenha);
           setSenhas((p) => { const n = { ...p }; delete n[gravado.id]; return n; });
+        }
+        // Quem mais pode ver (só os admins atribuem)
+        if (isAdmin) {
+          const antes = new Set(editingId ? (partilhas[gravado.id] || []) : []);
+          const depois = new Set(partilhasForm || []);
+          const tirar = [...antes].filter((id) => !depois.has(id));
+          const por = [...depois].filter((id) => !antes.has(id));
+          if (tirar.length) {
+            const { error: e1 } = await supabase.from("acessos_partilhas").delete().eq("acesso_id", gravado.id).in("user_id", tirar);
+            if (e1) throw e1;
+          }
+          if (por.length) {
+            const { error: e2 } = await supabase.from("acessos_partilhas").insert(por.map((user_id) => ({ acesso_id: gravado.id, user_id })));
+            if (e2) throw e2;
+          }
         }
       }
       notify(editingId ? "Registo atualizado." : "Registo criado.");
@@ -1042,7 +1087,7 @@ export default function AtivosTIDashboard() {
     { id: "equip_inativos", label: "Abatidos", icon: Icons.Power, n: equipamentos.length - totalAtivos },
     { id: "software", label: "Software", icon: Icons.Box, n: software.length },
     { id: "acessos", label: "Acessos", icon: Icons.Lock, n: acessos.length, alert: totalAcessosProblema > 0 },
-  ];
+  ].filter((t) => isGestaoTI || t.id === "acessos");
 
   const modalAccent = modalType === "equipamento" ? getCategoriaEquip(formEquip.tipo).color : modalType === "software" ? SOFTWARE_COR[getCategoriaSoftware(formSoftware.tipo).id] : "#7c3aed";
 
@@ -1063,18 +1108,22 @@ export default function AtivosTIDashboard() {
             <span className="ti-hero-icon"><Icons.Laptop size={26} /></span>
             <div>
               <h1>Ativos TI</h1>
-              <p>Equipamentos, software e acessos da organização num só sítio.</p>
+              <p>{isGestaoTI ? "Equipamentos, software e acessos da organização num só sítio." : "As tuas credenciais e as que a administração te atribuiu."}</p>
             </div>
           </div>
           <div className="ti-hero-actions">
-            <button type="button" onClick={handleExportExcel} className="ti-hero-btn" title="Exportar para Excel">
-              <Icons.Table size={16} /> Excel
-            </button>
-            <button type="button" onClick={handleExportPDF} className="ti-hero-btn" title="Exportar ativos por pessoa">
-              <Icons.Download size={16} /> PDF
-            </button>
+            {isGestaoTI && (
+              <>
+                <button type="button" onClick={handleExportExcel} className="ti-hero-btn" title="Exportar para Excel">
+                  <Icons.Table size={16} /> Excel
+                </button>
+                <button type="button" onClick={handleExportPDF} className="ti-hero-btn" title="Exportar ativos por pessoa">
+                  <Icons.Download size={16} /> PDF
+                </button>
+              </>
+            )}
             <button type="button" onClick={handleNovo} className="ti-cta">
-              <Icons.Plus size={16} /> Novo Registo
+              <Icons.Plus size={16} /> {isGestaoTI ? "Novo Registo" : "Nova credencial"}
             </button>
           </div>
         </div>
@@ -1090,15 +1139,17 @@ export default function AtivosTIDashboard() {
               );
             })}
           </div>
-          <div className="ti-hero-stats">
-            <span className="ti-stat"><strong>{totalEmUso}</strong> em uso</span>
-            <span className="ti-stat"><strong>{totalEmStock}</strong> em stock</span>
-            {garantiasAExpirar.length > 0 && (
-              <button type="button" className="ti-stat is-alert" onClick={() => abrirExplorador({ garantia: "soon" })}>
-                <strong>{garantiasAExpirar.length}</strong> garantias a rever
-              </button>
-            )}
-          </div>
+          {isGestaoTI && (
+            <div className="ti-hero-stats">
+              <span className="ti-stat"><strong>{totalEmUso}</strong> em uso</span>
+              <span className="ti-stat"><strong>{totalEmStock}</strong> em stock</span>
+              {garantiasAExpirar.length > 0 && (
+                <button type="button" className="ti-stat is-alert" onClick={() => abrirExplorador({ garantia: "soon" })}>
+                  <strong>{garantiasAExpirar.length}</strong> garantias a rever
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </header>
 
@@ -1739,11 +1790,30 @@ export default function AtivosTIDashboard() {
                                 <button aria-label="Copiar palavra-passe" type="button" className="ti-icon-btn is-sm" title="Copiar palavra-passe" onClick={() => handleCopyPassword(a)}><Icons.Copy size={13} /></button>
                               </div>
                             </div>
+                            {(() => {
+                              // Quem vê esta credencial: dono + atribuídos pelos admins
+                              const vistos = partilhas[a.id] || [];
+                              const meu = a.dono_id && a.dono_id === user?.id;
+                              const dono = a.dono_id ? (meu ? "Tu" : colaboradoresMap[a.dono_id]?.nome || "Colaborador") : null;
+                              let texto;
+                              if (isAdmin) {
+                                texto = `${dono ? `Dono: ${dono}` : "Sem dono (só admins)"} · ${vistos.length ? `também vê${vistos.length === 1 ? "" : "em"}: ${vistos.map((id) => (colaboradoresMap[id]?.nome || "?").split(" ")[0]).join(", ")}` : "não atribuída a mais ninguém"}`;
+                              } else if (meu) {
+                                texto = vistos.length ? `Tua · partilhada pela administração com ${vistos.length} pessoa${vistos.length === 1 ? "" : "s"}` : "Tua · só tu e os admins a veem";
+                              } else {
+                                texto = "Atribuída pela administração · só leitura";
+                              }
+                              return <p className="ti-ac-quem"><Icons.Lock size={12} /> {texto}</p>;
+                            })()}
                             <div className="ti-ac-foot">
                               {a.url && <a className="ti-btn is-soft is-sm" href={a.url} target="_blank" rel="noopener noreferrer"><Icons.External size={13} /> Abrir</a>}
                               <span className="ti-spacer" />
-                              <button aria-label="Editar" type="button" className="ti-icon-btn" title="Editar" onClick={() => handleEditar("acesso", a)}><Icons.Edit size={15} /></button>
-                              <button aria-label={inativo ? "Reativar acesso" : "Marcar como inativo"} type="button" className={`ti-icon-btn ${inativo ? "is-ok" : "is-danger"}`} title={inativo ? "Reativar acesso" : "Marcar como inativo"} onClick={() => handleToggleEstado("acesso", a)}><Icons.Power size={15} /></button>
+                              {podeEditarAcesso(a) && (
+                                <>
+                                  <button aria-label="Editar" type="button" className="ti-icon-btn" title={isAdmin ? "Editar e escolher quem vê" : "Editar"} onClick={() => handleEditar("acesso", a)}><Icons.Edit size={15} /></button>
+                                  <button aria-label={inativo ? "Reativar acesso" : "Marcar como inativo"} type="button" className={`ti-icon-btn ${inativo ? "is-ok" : "is-danger"}`} title={inativo ? "Reativar acesso" : "Marcar como inativo"} onClick={() => handleToggleEstado("acesso", a)}><Icons.Power size={15} /></button>
+                                </>
+                              )}
                             </div>
                           </article>
                         );
@@ -1754,8 +1824,8 @@ export default function AtivosTIDashboard() {
               ) : (
                 <div className="ti-empty">
                   <span className="ti-empty-ico"><Icons.Lock size={30} /></span>
-                  <h3>{query ? "Nenhum acesso corresponde à pesquisa." : "Ainda não há acessos registados."}</h3>
-                  {!query && <p>Guarde aqui os acessos a plataformas e sistemas web da organização.</p>}
+                  <h3>{query ? "Nenhum acesso corresponde à pesquisa." : isAdmin ? "Ainda não há acessos registados." : "Ainda não tens credenciais."}</h3>
+                  {!query && <p>{isAdmin ? "Guarde aqui os acessos a plataformas e sistemas web da organização." : "Cria aqui as tuas (só tu e os admins as veem). As da empresa aparecem quando um admin tas atribuir."}</p>}
                   {!query && <button type="button" className="ti-btn is-primary" onClick={handleNovo}><Icons.Plus /> Adicionar acesso</button>}
                 </div>
               )}
@@ -1929,7 +1999,7 @@ export default function AtivosTIDashboard() {
 
               <form onSubmit={handleSubmitAtivo} className="ti-drawer-form">
                 <div className="ti-drawer-body custom-scrollbar">
-                  {!editingId && (
+                  {!editingId && isGestaoTI && (
                     <div className="ti-typepick">
                       {[
                         { id: "equipamento", label: "Equipamento", icon: Icons.Laptop },
@@ -2186,6 +2256,44 @@ export default function AtivosTIDashboard() {
                       </div>
                     </section>
                   )}
+
+                  {modalType === "acesso" && isAdmin && (() => {
+                    // Quem mais pode ver esta credencial (o dono e os admins veem sempre)
+                    const donoId = editingId ? acessos.find((x) => x.id === editingId)?.dono_id : user?.id;
+                    const escolhidos = new Set(formAcesso.partilhas || []);
+                    const alternar = (id) => {
+                      const n = new Set(escolhidos);
+                      if (n.has(id)) n.delete(id); else n.add(id);
+                      setFormAcesso({ ...formAcesso, partilhas: [...n] });
+                    };
+                    const lista = utilizadoresOrdenados
+                      .filter((u) => u.id !== donoId)
+                      .filter((u) => !buscaPartilha || norm(u.nome || "").includes(norm(buscaPartilha)));
+                    return (
+                      <section className="ti-fsec">
+                        <h4>Quem pode ver <em className="ti-fsec-n">{escolhidos.size}</em></h4>
+                        <p className="ti-fsec-hint">
+                          Os admins veem sempre todas.{donoId ? ` ${donoId === user?.id ? "Tu (dono)" : (colaboradoresMap[donoId]?.nome || "O dono")} também.` : " Esta credencial não tem dono."} Quem escolheres aqui só a pode ver e copiar.
+                        </p>
+                        <label className="ti-search is-sm">
+                          <Icons.Search size={14} />
+                          <input type="text" placeholder="Procurar colaborador…" value={buscaPartilha} onChange={(e) => setBuscaPartilha(e.target.value)} />
+                        </label>
+                        <div className="ti-partilha-lista" role="group" aria-label="Colaboradores que podem ver">
+                          {lista.map((u) => (
+                            <label key={u.id} className={`ti-partilha ${escolhidos.has(u.id) ? "is-on" : ""}`}>
+                              <input type="checkbox" checked={escolhidos.has(u.id)} onChange={() => alternar(u.id)} />
+                              <span className="ti-partilha-av" style={{ "--c": corAvatar(u.nome || "?") }}>
+                                {u.avatar_url ? <img src={u.avatar_url} alt="" /> : getIniciais(u.nome || "?")}
+                              </span>
+                              <span className="ti-partilha-nome">{u.nome || "Sem nome"}</span>
+                            </label>
+                          ))}
+                          {lista.length === 0 && <p className="ti-fsec-hint">Ninguém corresponde à pesquisa.</p>}
+                        </div>
+                      </section>
+                    );
+                  })()}
                 </div>
 
                 <div className="ti-drawer-foot">

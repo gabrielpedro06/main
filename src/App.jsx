@@ -93,7 +93,8 @@ export default function App() {
             <Route path="leads" element={<ProtectedRoute allowedRoles={["admin", "administrador", "gestor", "marketing"]}><GestaoLeads /></ProtectedRoute>} />
             <Route path="marketing" element={<ProtectedRoute allowedRoles={["admin", "administrador", "gestor", "marketing", "marketing plus"]}><Marketing /></ProtectedRoute>} />
             <Route path="transfergest" element={<ProtectedRoute allowedRoles={["admin", "administrador", "gestor"]}><TransferGest /></ProtectedRoute>} />
-            <Route path="ativos-ti" element={<ProtectedRoute allowedRoles={["admin", "administrador", "gestor", "marketing plus"]}><AtivosTIDashboard /></ProtectedRoute>} />
+            {/* Todos entram: quem não é da gestão de TI só vê o separador Acessos (as suas credenciais e as atribuídas, migração 091) */}
+            <Route path="ativos-ti" element={<ProtectedRoute><AtivosTIDashboard /></ProtectedRoute>} />
             
             {/* ROTAS DE PROPOSTAS COMERCIAIS */}
             <Route path="propostas" element={<ProtectedRoute allowedRoles={["admin", "administrador"]}><ListaPropostas /></ProtectedRoute>} />

@@ -97,8 +97,9 @@ Inventário de material informático, software/licenças e acessos a plataformas
 
 | Camada | Regra |
 |---|---|
-| Rota e sidebar | `admin`, `administrador`, `gestor`, `marketing plus` |
-| Palavras-passe dos acessos | cofre (Supabase Vault, migração 072): RPC `cofre_revelar` / `cofre_guardar`, só se `bizin_pode_acessos_ti()`; cada revelação fica no histórico |
+| Rota e sidebar | todos os autenticados. Painel, Equipamentos, Abatidos, Software, Excel e PDF: só `admin`, `administrador`, `gestor`, `marketing plus` (`isGestaoTI`); os restantes só têm o separador **Acessos** |
+| Acessos (091) | admin/administrador vê e edita tudo e escolhe quem vê cada credencial (`acessos_partilhas`). Os outros (incluindo gestor e marketing plus) veem as que criaram (`dono_id`, preenchido sozinho) e as que lhes foram atribuídas; as atribuídas são só leitura. Credenciais anteriores à 091 não têm dono: só admins até serem atribuídas |
+| Palavras-passe dos acessos | cofre (Supabase Vault, migração 072): RPC `cofre_revelar` (exige `bizin_pode_ver_acesso`) / `cofre_guardar` (exige `bizin_pode_editar_acesso`), desde a 091; cada revelação fica no histórico |
 | `equipamentos` | migração 070 removeu as regras antigas que deixavam qualquer um inserir; a política "Apenas admins podem inserir/editar ativos" foi criada fora das migrações (confirmar no Supabase se inclui `gestor`/`marketing plus`) |
 | `software` | RLS: qualquer autenticado lê e escreve (migração 039) |
 
@@ -108,7 +109,8 @@ Inventário de material informático, software/licenças e acessos a plataformas
 |---|---|---|
 | `equipamentos` | `num_inventario` (4 dígitos, sugerido = maior + 1), `tipo`, `modelo`, `colaborador` (id do perfil), `nome_pc`, `entidade` (Geoflicks, Neomarca, 2 Siglas, Factor Triplo), `fornecedor`, `fatura`, `data_aquisicao`, `prazo_garantia` (também copiado para `data_garantia`, campo antigo) | `em_stock`, `em_uso`, `em_reparacao`, `reservado`, `abatido` |
 | `software` | `codigo` (`SW-xxxxxx`), `nome`, `tipo` (Windows, macOS, Microsoft 365…), `versao`, `entidade`, `data_expiracao`, `licenca_chave` | `ativo`, `licenca_expirada`, `arquivado` |
-| `acessos` | `nome_plataforma`, `url`, `username`, `segredo_id` (cofre), `estado` | `ativo`, `expirado`, `inativo` |
+| `acessos` | `nome_plataforma`, `url`, `username`, `segredo_id` (cofre), `estado`, `dono_id` (091) | `ativo`, `expirado`, `inativo` |
+| `acessos_partilhas` (091) | `acesso_id`, `user_id`, `atribuido_por`, `criado_em` (PK `acesso_id, user_id`) | — |
 
 ### Funcionamento
 
@@ -118,6 +120,7 @@ Inventário de material informático, software/licenças e acessos a plataformas
 - Inativar/reativar só muda o estado (equipamento ↔ `abatido`/`em_stock`; software ↔ `arquivado`/`ativo`; acesso ↔ `inativo`/`ativo`).
 - Garantia: expirada, a acabar (≤90 dias), ok ou sem garantia; barra com a percentagem de tempo decorrido.
 - Acessos: a lista nunca traz a palavra-passe (`semPalavraPasse`); mostrar/copiar pede-a ao cofre e guarda-a em memória enquanto a página está aberta. Ao editar, palavra-passe em branco = manter.
+- Acessos, quem vê: cada cartão diz o dono e com quem está partilhado. Editar/inativar só aparece ao dono e aos admins (`podeEditarAcesso`). No painel de edição, os admins têm **Quem pode ver** (lista com pesquisa); ao gravar, a app apaga/insere só as diferenças em `acessos_partilhas`.
 - Exportações: PDF (`src/components/pdfAtivosTI.js`, `jsPDF` + `autotable`: um termo de entrega por colaborador, com declaração de receção e linha de assinatura/data fixa no fim da folha, que passa para uma folha nova se a tabela não deixar espaço; no fim, o material em stock, sem assinatura) e Excel (`xlsx`, folhas "Atribuídos" e "Em Stock").
 
 ## Riscos e pontos a rever

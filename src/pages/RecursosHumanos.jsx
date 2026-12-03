@@ -707,7 +707,8 @@ export default function RecursosHumanos() {
         const profile = colaboradores.find((colaborador) => colaborador.id === selectedUser);
         const anoSelecionado = currentDate.getFullYear();
         const anoSeguinte = anoSelecionado + 1;
-        const isNextVacationYearAvailable = isAnnualVacationOpeningAvailable();
+        // Só no ano corrente (a partir de 1 de dezembro): a ver janeiro do ano seguinte não há "ano seguinte" a mostrar
+        const isNextVacationYearAvailable = isAnnualVacationOpeningAvailable() && anoSelecionado === new Date().getFullYear();
         const saldoAtualPromise = obterSaldoFeriasAnoComTransicao({
             supabaseClient: supabase,
             userId: selectedUser,
@@ -725,7 +726,9 @@ export default function RecursosHumanos() {
                 diasLimiteAnual: getAnnualVacationLimitFromProfile(profile),
                 dataAdmissao: profile?.data_admissao,
                 tolerancias,
-                dataReferencia: new Date(anoSeguinte, 0, 1),
+                // Sem os dias transitados: são os que sobram deste ano e já estão no cartão do ano
+                // atual (antes contavam duas vezes no "Total disponível").
+                dataReferencia: currentDate,
             })
             : Promise.resolve(null);
 
@@ -2929,11 +2932,13 @@ export default function RecursosHumanos() {
   // Sugestão automática do "Limite anual" (dias_ferias_total) ao mudar a data de
   // admissão; regra em calcularFeriasAnoAdmissao (feriasSaldo.js).
   // Data de admissão → Limite Anual calculado sozinho (os RH podem alterar depois):
-  //  admissão este ano (ou futura) → regra do ano de admissão; anos anteriores → 22.
+  //  admissão este ano (ou futura) → regra do ano de admissão; anos anteriores → sem sugestão
+  //  (o campo só conta no ano de admissão; sugerir 22 levava a gravar 22 por cima do valor
+  //  certo desse ano, p. ex. 18 de quem entrou a meio do ano anterior).
   const limiteAutomatico = (dataAdmissao) => {
       const ano = parseLocalDate(dataAdmissao)?.getFullYear();
-      if (!ano) return null;
-      return ano >= new Date().getFullYear() ? calcularFeriasAnoAdmissao(dataAdmissao) : 22;
+      if (!ano || ano < new Date().getFullYear()) return null;
+      return calcularFeriasAnoAdmissao(dataAdmissao);
   };
   const mudarDataAdmissao = (e) => {
       const valor = e.target.value;
@@ -3672,11 +3677,11 @@ export default function RecursosHumanos() {
                                         <div className="rh-fin-tile is-brand">
                                             <span><Icons.Sun size={16}/> Férias disponíveis ({currentDate.getFullYear()})</span>
                                             <strong>{saldoFeriasAnoSelecionado?.diasDisponiveis ?? '--'} <small>dias</small></strong>
-                                            {hasDiasFeriasTotalColumn && Number(currentUserProfile?.dias_ferias_total) > 0 && saldoFeriasAnoSelecionado && (
-                                                <span className="rh-fin-bar"><i style={{ width: `${Math.max(0, Math.min(100, (Number(saldoFeriasAnoSelecionado.diasDisponiveis) / Number(currentUserProfile.dias_ferias_total)) * 100))}%` }} /></span>
+                                            {saldoFeriasAnoSelecionado && saldoFeriasAnoSelecionado.diasLimite + saldoFeriasAnoSelecionado.diasTransitados > 0 && (
+                                                <span className="rh-fin-bar"><i style={{ width: `${Math.max(0, Math.min(100, (Number(saldoFeriasAnoSelecionado.diasDisponiveis) / (saldoFeriasAnoSelecionado.diasLimite + saldoFeriasAnoSelecionado.diasTransitados)) * 100))}%` }} /></span>
                                             )}
                                         </div>
-                                        {isAnnualVacationOpeningAvailable() && (
+                                        {isAnnualVacationOpeningAvailable() && currentDate.getFullYear() === new Date().getFullYear() && (
                                             <>
                                                 <div className="rh-fin-tile is-teal">
                                                     <span><Icons.Calendar size={16}/> Férias disponíveis ({currentDate.getFullYear() + 1})</span>
@@ -3693,8 +3698,9 @@ export default function RecursosHumanos() {
                                             </>
                                         )}
                                         <div className="rh-fin-tile is-teal">
-                                            <span><Icons.Flag size={16}/> Limite Anual de Férias</span>
-                                            <strong>{hasDiasFeriasTotalColumn ? (currentUserProfile?.dias_ferias_total ?? '--') : '--'} <small>dias</small></strong>
+                                            {/* Limite do ANO visível: o "Limite Anual" do perfil só vale no ano de admissão; nos seguintes são 22 */}
+                                            <span><Icons.Flag size={16}/> Limite Anual de Férias ({currentDate.getFullYear()})</span>
+                                            <strong>{saldoFeriasAnoSelecionado?.diasLimite ?? (hasDiasFeriasTotalColumn ? (currentUserProfile?.dias_ferias_total ?? '--') : '--')} <small>dias</small></strong>
                                         </div>
                                         <button type="button" onClick={openUserEditor} className="rh-btn is-ghost is-block">
                                             <Icons.Edit size={16} /> Editar Dados Financeiros
@@ -3981,7 +3987,7 @@ export default function RecursosHumanos() {
                               </div>
                               {hasDiasFeriasTotalColumn && (
                                   <div className="rh-field">
-                                      <label>Limite Anual</label>
+                                      <label title="Dias de férias no ano de admissão. Nos anos seguintes o limite passa sozinho a 22.">Limite Anual <small>(ano de admissão)</small></label>
                                       <input type="number" step="1" min="0" className="rh-input is-big" value={tempUserProfile.dias_ferias_total ?? ''} onChange={setTemp('dias_ferias_total')} />
                                       {limiteCalculado !== null && Number(tempUserProfile.dias_ferias_total) !== limiteCalculado && (
                                           <button
@@ -3993,6 +3999,13 @@ export default function RecursosHumanos() {
                                               Pela data de admissão: <b>{limiteCalculado} dias</b> · usar
                                           </button>
                                       )}
+                                      {(() => {
+                                          const anoAdm = parseLocalDate(tempUserProfile.data_admissao)?.getFullYear();
+                                          const anoVisivel = currentDate.getFullYear();
+                                          if (!anoAdm) return <small className="rh-field-hint">Sem data de admissão: vale este valor em todos os anos.</small>;
+                                          if (anoAdm === anoVisivel) return <small className="rh-field-hint">Conta para {anoAdm}, o ano de admissão.</small>;
+                                          return <small className="rh-field-hint">Só conta para {anoAdm}. Em {anoVisivel} o limite é {anoVisivel < anoAdm ? 0 : 22} dias.</small>;
+                                      })()}
                                   </div>
                               )}
                               <div className="rh-editing-pill"><span className="rh-dot" /> Edição Ativa.</div>

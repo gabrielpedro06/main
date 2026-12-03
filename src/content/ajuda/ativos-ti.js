@@ -4,9 +4,8 @@ export default {
   titulo: "Ativos TI",
   icone: "Monitor",
   rota: "/dashboard/ativos-ti",
-  papeis: ["admin", "administrador", "gestor", "marketing plus"],
   resumo:
-    "Inventário do material informático, do software e licenças e dos acessos a plataformas da organização. Aqui sabes quem tem cada equipamento e quando acaba cada garantia.",
+    "Inventário do material informático, do software e licenças e dos acessos a plataformas da organização. Aqui sabes quem tem cada equipamento e quando acaba cada garantia. Todos os colaboradores têm o separador **Acessos**, com as suas credenciais e as que a administração lhes atribuiu.",
   paginas: [
     {
       titulo: "Onde encontrar",
@@ -98,15 +97,31 @@ export default {
       ],
     },
     {
+      titulo: "Quem vê cada credencial",
+      texto:
+        "Os **admins** veem todas as credenciais. Cada colaborador vê as que **criou** (ficam em nome dele) e as que um admin lhe **atribuiu**. As atribuídas só se podem ver e copiar; só o dono e os admins as editam. Gestores e marketing plus seguem a mesma regra: só veem as suas e as atribuídas. Cada cartão diz de quem é e com quem está partilhado.",
+    },
+    {
+      titulo: "Como escolher quem vê uma credencial (admins)",
+      passos: [
+        "No separador **Acessos**, carrega em **Editar** no cartão da credencial.",
+        "Em **Quem pode ver**, procura e marca os colaboradores.",
+        "Para retirar o acesso a alguém, desmarca-o.",
+        "Carrega em **Guardar**.",
+      ],
+      nota:
+        "As credenciais criadas antes deste sistema não têm dono: só os admins as veem até as atribuírem a alguém.",
+    },
+    {
       titulo: "Como registar um acesso a uma plataforma",
       passos: [
-        "Carrega em **Novo Registo** e escolhe **Acesso**.",
+        "Carrega em **Novo Registo** e escolhe **Acesso** (os colaboradores carregam em **Nova credencial**).",
         "Preenche o **Nome da plataforma / sistema**, o **URL de acesso** e o **Utilizador / Email**.",
         "Escreve a **Palavra-passe**.",
         "Escolhe o **Estado** e carrega em **Guardar**.",
       ],
       nota:
-        "Ao editar um acesso, se deixares a palavra-passe em branco mantém-se a que estava guardada.",
+        "Ao editar um acesso, se deixares a palavra-passe em branco mantém-se a que estava guardada. Uma credencial nova fica em teu nome: só tu e os admins a veem.",
     },
     {
       titulo: "Como ver ou copiar uma palavra-passe",
@@ -144,6 +159,11 @@ export default {
       pergunta: "O que quer dizer A rever nos acessos?",
       resposta:
         "São acessos expirados, bloqueados ou inativos. Confirma se ainda são precisos e atualiza ou inativa-os.",
+    },
+    {
+      pergunta: "Porque não vejo uma credencial que um colega vê?",
+      resposta:
+        "Cada pessoa só vê as suas e as que um admin lhe atribuiu. Pede a um admin que ta atribua.",
     },
     {
       pergunta: "Porque não aparece a palavra-passe de um acesso?",

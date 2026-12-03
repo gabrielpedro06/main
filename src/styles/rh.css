@@ -383,6 +383,7 @@ select.rh-input { cursor: pointer; }
   cursor: pointer; text-align: left; transition: background-color 0.15s ease;
 }
 .rh-limite-sugestao:hover { background: color-mix(in srgb, var(--color-btnPrimary) 8%, transparent); }
+.rh-field-hint { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: var(--n-500); }
 /* Campo só de leitura (ex.: colaborador fixo ao editar) */
 .rh-input-static { display: flex; align-items: center; background: var(--n-100) !important; border-color: transparent !important; color: var(--rh-muted); cursor: not-allowed; }
 /* Seletor da app (FancySelect) com o mesmo aspeto dos campos dos RH */

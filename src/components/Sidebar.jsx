@@ -577,7 +577,8 @@ export default function Sidebar({ menuOpen, setMenuOpen, isMobile = false }) {
                     </Link>
                   </li>
                 )}
-                {['admin', 'gestor', 'marketing plus'].includes(userProfile?.role) && (
+                {/* Todos: os colaboradores veem só o separador Acessos (credenciais deles e atribuídas, migração 091) */}
+                {Boolean(userProfile) && (
                   <li className={isActive('/dashboard/ativos-ti')}>
                     <Link to="/dashboard/ativos-ti" title={getSidebarTooltip("Ativos TI")}>
                       <span className="icon"><Icons.Monitor /></span> 

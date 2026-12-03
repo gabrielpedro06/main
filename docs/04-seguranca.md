@@ -24,7 +24,7 @@ algumas regras de RH aceitam também `rh` / `recursos humanos`.
 |---|---|---|---|
 | admin | `admin`, `administrador` | `bizin_e_admin()` | `PAPEIS.admin` |
 | staff / RH | admin + `gestor` | `bizin_e_staff()` | `PAPEIS.gestao` |
-| acessos TI | staff + `marketing plus` | `bizin_pode_acessos_ti()` | — |
+| acessos TI | staff + `marketing plus` (software; `acessos` desde a 091: admin vê tudo, os outros só as suas e as atribuídas, `bizin_pode_ver_acesso`) | `bizin_pode_acessos_ti()` | — |
 | marketing | staff + `marketing`, `marketing plus` | (sem regra na BD) | `PAPEIS.marketing` |
 | RH em saldos de férias | staff + `rh`, `recursos humanos` | política em `vacation_balances` | — |
 
@@ -247,7 +247,8 @@ select status_code, content, created from net._http_response order by created de
   * `semPalavraPasse(linhas, tabela)` — tira a coluna antiga das listas e marca `tem_palavra_passe`;
   * `revelarPalavraPasse(tabela, id)` → RPC `cofre_revelar` (mostrar/copiar; regista `credencial_revelada`);
   * `guardarPalavraPasse(tabela, id, valor)` → RPC `cofre_guardar` (vazio = apagar).
-* Verificações (`cofre_verificar`): sessão `aal2`; para `acessos` exige `bizin_pode_acessos_ti()`;
+* Verificações (`cofre_verificar`): sessão `aal2`; para `acessos` exige `bizin_pode_ver_acesso(id)`
+  (admin, dono ou atribuído; 091) e `cofre_guardar` também `bizin_pode_editar_acesso(id)` (admin ou dono);
   para `acessos_cliente` basta estar autenticado com 2FA.
 * Ao apagar a linha, o trigger `cofre_apagar_segredo` apaga o segredo.
 * As colunas antigas (`codigo`, `password`) foram esvaziadas na 073 (irreversível).

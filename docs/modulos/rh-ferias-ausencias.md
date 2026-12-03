@@ -173,7 +173,13 @@ acento) e contava feriados e tolerâncias. **Ao mudar uma regra num lado, mudar 
   RPC (`provisionarSaldosFeriasAnoSeguinte`).
 - A partir de 1/12 o colaborador pode marcar férias do ano seguinte
   (`isVacationBookingBeforeAnnualOpening` bloqueia antes disso) e o painel mostra o
-  saldo do ano seguinte (`isAnnualVacationOpeningAvailable`).
+  saldo do ano seguinte (`isAnnualVacationOpeningAvailable`), só quando o mês visível é do
+  ano corrente (a ver janeiro do ano seguinte não aparece o ano a seguir a esse). O cartão
+  do ano seguinte **não** soma os transitados (são os dias que sobram do ano atual e já estão
+  no outro cartão), por isso o "Total disponível (2 anos)" não conta dias a dobrar.
+- Ficha do colaborador → "Limite Anual de Férias (ano)": mostra o limite do ano visível
+  (`diasLimite` do saldo: `dias_atribuidos` ou `getAnnualVacationLimitForYear`), não o
+  `profiles.dias_ferias_total`, que só vale no ano de admissão (nos seguintes são 22).
 - Os dias transitados são fotografados no momento do provisionamento: férias gozadas
   em dezembro depois do dia 1 só reduzem o transitado se a função voltar a correr.
 
