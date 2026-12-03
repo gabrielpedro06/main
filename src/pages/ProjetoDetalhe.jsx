@@ -311,6 +311,9 @@ export default function ProjetoDetalhe() {
 
   // Estados UI - Visão Geral
   const [isEditingGeral, setIsEditingGeral] = useState(false);
+  // Separador "Notas": rascunho próprio (descrição pública + observações internas)
+  const [notasDraft, setNotasDraft] = useState(null); // null = só leitura
+  const [aGravarNotas, setAGravarNotas] = useState(false);
   const [formGeral, setFormGeral] = useState({});
     // Formatação de números com separador de milhares por espaço e decimal com ponto.
     const formatNumber = (value) => {
@@ -1657,7 +1660,7 @@ export default function ProjetoDetalhe() {
               estado: formGeral.estado, data_inicio: formGeral.data_inicio, data_fim: formGeral.data_fim,
               programa: formGeral.programa, aviso: formGeral.aviso, codigo_projeto: formGeral.codigo_projeto,
               numero_projeto: formGeral.numero_projeto || "",
-              descricao: formGeral.descricao, observacoes: formGeral.observacoes,
+              // descrição e observações gravam-se no separador "Notas" (handleGravarNotas)
               programa_id: formGeral.programa_id || null,
               aviso_id: formGeral.aviso_id || null,
               prazos_fases: normalizeProjetoFases(formGeral.prazos_fases),
@@ -1672,6 +1675,25 @@ export default function ProjetoDetalhe() {
           setIsEditingGeral(false);
           fetchProjetoDetails();
       } catch (err) { showToast("Erro: " + err.message, "error"); }
+  }
+
+  /** Grava só as notas (separador "Notas"): descrição pública e observações internas. */
+  async function handleGravarNotas() {
+      if (!notasDraft) return;
+      setAGravarNotas(true);
+      try {
+          const payload = { descricao: notasDraft.descricao || "", observacoes: notasDraft.observacoes || "" };
+          const { error } = await supabase.from("projetos").update(payload).eq("id", id);
+          if (error) throw error;
+          setProjeto((p) => (p ? { ...p, ...payload } : p));
+          setFormGeral((f) => ({ ...f, ...payload }));
+          setNotasDraft(null);
+          showToast("Notas gravadas.");
+      } catch (err) {
+          showToast("Erro ao gravar as notas: " + err.message, "error");
+      } finally {
+          setAGravarNotas(false);
+      }
   }
 
   const internalAssigneeOptions = (staff || [])
@@ -2622,6 +2644,7 @@ export default function ProjetoDetalhe() {
               ['seguimento', 'Seguimento', <Icons.Target size={16} />],
               ['relatorio', 'Relatório de tempos', <Icons.Clock size={16} />],
               ['execucao', 'Execução financeira', <Icons.Dollar size={16} />],
+              ['notas', 'Notas', <Icons.FileText size={16} />],
               ['geral', 'Configurações e dados', <Icons.Settings size={16} />],
           ].map(([key, label, icon, count]) => (
               <button key={key} type="button" role="tab" aria-selected={activeTab === key} className={activeTab === key ? 'is-on' : ''} onClick={() => setActiveTab(key)}>
@@ -3735,6 +3758,49 @@ export default function ProjetoDetalhe() {
         {/* =========================================
             ABA 4: VISÃO GERAL (Formulário)
         ========================================= */}
+        {activeTab === 'notas' && projeto && (() => {
+            const editingNotas = notasDraft !== null;
+            const valores = editingNotas ? notasDraft : { descricao: projeto.descricao || '', observacoes: projeto.observacoes || '' };
+            return (
+            <div className="bz-tab-panel pd-ficha">
+                <header className="pd-ficha-head">
+                    <div>
+                        <h2>Notas do projeto</h2>
+                        <p>{editingNotas ? 'Estás a editar. As alterações só ficam guardadas quando carregares em "Gravar".' : 'Descrição do projeto e observações internas da equipa.'}</p>
+                    </div>
+                    {!editingNotas ? (
+                        <button type="button" onClick={() => setNotasDraft({ descricao: projeto.descricao || '', observacoes: projeto.observacoes || '' })} className="pd-btn is-primary"><Icons.Edit size={15} /> Editar notas</button>
+                    ) : (
+                        <span className="pd-editing-badge"><i /> Modo de edição</span>
+                    )}
+                </header>
+
+                <fieldset disabled={!editingNotas} className={`pd-form ${editingNotas ? 'is-editing' : 'is-reading'}`}>
+                    <section className="pd-card">
+                        <h3><span className="pd-card-icon"><Icons.FileText size={15} /></span> Descrição pública</h3>
+                        <div className="pd-field">
+                            <textarea aria-label="Descrição pública" className="pd-input is-area" rows="8" value={valores.descricao} placeholder={editingNotas ? 'Resumo do projeto…' : 'Sem descrição.'} onChange={e => setNotasDraft({ ...notasDraft, descricao: e.target.value })} />
+                        </div>
+                    </section>
+                    <section className="pd-card" style={{ marginTop: 16 }}>
+                        <h3><span className="pd-card-icon"><Icons.Eye size={15} /></span> Observações internas</h3>
+                        <div className="pd-field is-internal">
+                            <textarea aria-label="Observações internas" className="pd-input is-area is-note" rows="12" value={valores.observacoes} placeholder={editingNotas ? 'Notas só para a equipa…' : 'Sem observações.'} onChange={e => setNotasDraft({ ...notasDraft, observacoes: e.target.value })} />
+                        </div>
+                    </section>
+                </fieldset>
+
+                {editingNotas && (
+                    <div className="pd-savebar" role="region" aria-label="Guardar notas">
+                        <span><i /> Alterações por gravar</span>
+                        <button type="button" onClick={() => setNotasDraft(null)} className="pd-btn" disabled={aGravarNotas}>Cancelar</button>
+                        <button type="button" onClick={handleGravarNotas} className="pd-btn is-primary" disabled={aGravarNotas}><Icons.Save size={15} /> {aGravarNotas ? 'A gravar…' : 'Gravar'}</button>
+                    </div>
+                )}
+            </div>
+            );
+        })()}
+
         {activeTab === 'geral' && (() => {
             const ESTADOS = [
                 { val: 'pendente', label: 'Pendente', color: '#f59e0b' },
@@ -4074,17 +4140,6 @@ export default function ProjetoDetalhe() {
                                 </section>
                             )}
 
-                            <section className="pd-card">
-                                <h3><span className="pd-card-icon"><Icons.FileText size={15} /></span> Notas</h3>
-                                <div className="pd-field">
-                                    <label>Descrição pública</label>
-                                    <textarea aria-label="Descrição pública" className="pd-input is-area" rows="3" value={formGeral.descricao || ''} placeholder={editing ? 'Resumo do projeto…' : 'Sem descrição.'} onChange={e => setFormGeral({...formGeral, descricao: e.target.value})} />
-                                </div>
-                                <div className="pd-field is-internal">
-                                    <label><Icons.Eye size={12} /> Observações internas</label>
-                                    <textarea aria-label="Observações internas" className="pd-input is-area is-note" rows="3" value={formGeral.observacoes || ''} placeholder={editing ? 'Notas só para a equipa…' : 'Sem observações.'} onChange={e => setFormGeral({...formGeral, observacoes: e.target.value})} />
-                                </div>
-                            </section>
                         </div>
                     </div>
 

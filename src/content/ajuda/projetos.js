@@ -29,7 +29,7 @@ export default {
     },
     {
       titulo: "Separadores do projeto",
-      texto: "**Atividades**: blocos de atividades, tarefas e passos. **Gantt**: cronograma com janela **Neste mes**, **2 meses**, **6 meses** ou **Total**, que podes exportar em PDF. **Seguimento**: percurso do projeto (Pendente, Em curso, Em análise, Concluído, Encerrado) e o histórico de mudanças de estado. **Relatório de tempos**: tempo gasto por colaborador e por atividade. **Execução financeira**: valores por entidade e pedidos de reembolso. **Configurações e dados**: a ficha do projeto, arquivar ou apagar.",
+      texto: "**Atividades**: blocos de atividades, tarefas e passos. **Gantt**: cronograma com janela **Neste mes**, **2 meses**, **6 meses** ou **Total**, que podes exportar em PDF. **Seguimento**: percurso do projeto (Pendente, Em curso, Em análise, Concluído, Encerrado) e o histórico de mudanças de estado. **Relatório de tempos**: tempo gasto por colaborador e por atividade. **Execução financeira**: valores por entidade e pedidos de reembolso. **Notas**: descrição do projeto e observações internas da equipa (carrega em **Editar notas** e depois em **Gravar**). **Configurações e dados**: a ficha do projeto, arquivar ou apagar.",
     },
     {
       titulo: "Estados do projeto",
