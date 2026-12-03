@@ -2547,6 +2547,7 @@ export default function Projetos() {
               .reduce((total, request) => total + (Number(request.valor_investimento) || 0), 0);
           return projectInvestment > 0 ? `${((requestedInvestment / projectInvestment) * 100).toFixed(1)}%` : "0.0%";
       };
+      const codigosProjeto = (project) => [project.numero_projeto ? `Nº ${project.numero_projeto}` : "", project.codigo_projeto || ""].filter(Boolean).join(" • ");
       const exportOverview = (filename, headers, rows) => {
           const csv = [headers, ...rows]
               .map((row) => row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(";"))
@@ -2564,11 +2565,13 @@ export default function Projetos() {
     if (isMonthlyTab) {
         exportOverview(
             `${monthlyConfig.file}-reembolsos-${anualYear}.csv`,
-            ["Entidades", "Projeto", "Programa", ...MESES.map((m) => `${m} ${anualYear}`), `Total ${anualYear}`, "TXE"],
+            ["Entidades", "Nº projeto", "Código projeto", "Projeto", "Programa", ...MESES.map((m) => `${m} ${anualYear}`), `Total ${anualYear}`, "TXE"],
             buildMonthlyRows(activeOverviewRows).map(({ project, entityId }) => {
                 const months = getMonthlyRequests(project, anualYear, entityId);
                 return [
                     getEntityName(entityId, project),
+                    project.numero_projeto || "",
+                    project.codigo_projeto || "",
                     project.titulo || "",
                     getProjectProgramName(project),
                     ...months,
@@ -2582,10 +2585,12 @@ export default function Projetos() {
 
     exportOverview(
         "mapa-gantt-projetos.csv",
-        ["Entidades", "Programa", "Projeto", "Data início", "Data fim", "Investimento (EUR)", "Incentivo (EUR)", "Taxa de execução", "Data último pedido reembolso", "Dias desde último pedido"],
+        ["Entidades", "Programa", "Nº projeto", "Código projeto", "Projeto", "Data início", "Data fim", "Investimento (EUR)", "Incentivo (EUR)", "Taxa de execução", "Data último pedido reembolso", "Dias desde último pedido"],
         activeOverviewRows.map((project) => [
             getProjectInvolvedEntities(project),
             getProjectProgramName(project),
+            project.numero_projeto || "",
+            project.codigo_projeto || "",
             project.titulo || "",
             project.data_inicio || "",
             project.data_fim || "",
@@ -2613,7 +2618,7 @@ const exportCurrentOverviewPdf = async () => {
                 .map(({ project, entityId }) => {
                     const months = getMonthlyRequests(project, anualYear, entityId);
                     return [
-                        `${project.titulo || "Sem título"}\n${getProjectProgramName(project)}`,
+                        [project.titulo || "Sem título", codigosProjeto(project), getProjectProgramName(project)].filter(Boolean).join("\n"),
                         getEntityName(entityId, project) || "-",
                         ...months.map((v) => (v > 0 ? formatOverviewCurrency(v) : "-")),
                         formatOverviewCurrency(sumArray(months)),
@@ -2641,7 +2646,7 @@ const exportCurrentOverviewPdf = async () => {
         head: [["Entidades", "Projetos / Programas", "Execução", "Investimento (EUR)", "Incentivo (EUR)", "TXE", "Último pedido / dias"]],
         body: activeOverviewRows.map((project) => [
             getProjectInvolvedEntities(project) || "-",
-            `${project.titulo || "Sem título"}\n${getProjectProgramName(project)}`,
+            [project.titulo || "Sem título", codigosProjeto(project), getProjectProgramName(project)].filter(Boolean).join("\n"),
             `${formatOverviewDate(project.data_inicio)} - ${formatOverviewDate(project.data_fim)}`,
             formatOverviewCurrency(project.investimento),
             formatOverviewCurrency(project.incentivo),
