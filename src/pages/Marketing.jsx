@@ -201,6 +201,8 @@ export default function Marketing() {
   const [ideiaOrdem, setIdeiaOrdem] = useState("recentes");
   const [drag, setDrag] = useState(null); // { id, ids } — ids = todos os cartões a mover
   const [selecao, setSelecao] = useState(() => new Set()); // cartões selecionados (Ctrl/Shift + clique ou o visto)
+  // Barra da seleção: confirmação pedida para esta seleção exata (ids juntos); se a seleção mudar, deixa de valer
+  const [confirmarApagar, setConfirmarApagar] = useState(null);
   const [dropCol, setDropCol] = useState(null);
   const [dropAntes, setDropAntes] = useState(null);
   const [recarregar, setRecarregar] = useState(0);
@@ -349,6 +351,17 @@ export default function Marketing() {
     const { error } = await supabase.from("marketing_conteudos").delete().eq("id", it.id);
     if (error) { avisar(`Não foi possível eliminar: ${error.message}`, "error"); setRecarregar((n) => n + 1); }
     else avisar("Eliminado.");
+  }, [avisar]);
+
+  /** Elimina vários conteúdos de uma vez (seleção do Fluxo). */
+  const eliminarVarios = useCallback(async (ids) => {
+    if (!ids.length) return;
+    const apagar = new Set(ids);
+    setConteudos((prev) => prev.filter((c) => !apagar.has(c.id)));
+    setAbertoId((a) => (apagar.has(a) ? null : a));
+    const { error } = await supabase.from("marketing_conteudos").delete().in("id", ids);
+    if (error) { avisar(`Não foi possível eliminar: ${error.message}`, "error"); setRecarregar((n) => n + 1); }
+    else avisar(ids.length === 1 ? "Eliminado." : `${ids.length} conteúdos eliminados.`);
   }, [avisar]);
 
   /* ---------- marcas ---------- */
@@ -850,8 +863,23 @@ export default function Marketing() {
         {selecionados.length > 0 && (
           <div className="mk-selbar" role="status">
             <b>{selecionados.length}</b> selecionado{selecionados.length === 1 ? "" : "s"}
-            <span>Arraste um deles para mover todos de uma vez. Clique noutros cartões para juntar ou tirar.</span>
+            <span>Arraste um deles para mover todos de uma vez, ou elimine-os. Clique noutros cartões para juntar ou tirar.</span>
             <span className="mk-spacer" />
+            {confirmarApagar === selecionados.join(",") ? (<>
+              <button
+                type="button"
+                className="mk-btn is-danger is-sm"
+                autoFocus
+                onClick={() => { const ids = selecionados; setConfirmarApagar(null); setSelecao(new Set()); eliminarVarios(ids); }}
+              >
+                <I.Trash size={14} /> Eliminar {selecionados.length} definitivamente
+              </button>
+              <button type="button" className="mk-btn is-ghost is-sm" onClick={() => setConfirmarApagar(null)}>Cancelar</button>
+            </>) : (
+              <button type="button" className="mk-btn is-ghost is-sm mk-selbar-del" onClick={() => setConfirmarApagar(selecionados.join(","))}>
+                <I.Trash size={14} /> Eliminar
+              </button>
+            )}
             <button type="button" className="mk-btn is-ghost is-sm" onClick={() => setSelecao(new Set())}>Limpar (Esc)</button>
           </div>
         )}

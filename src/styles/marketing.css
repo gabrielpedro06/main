@@ -165,6 +165,8 @@
 }
 .mk-selbar b { font-size: 1rem; font-weight: 900; }
 .mk-selbar > span:not(.mk-spacer) { color: var(--mk-muted); font-size: 0.78rem; }
+.mk-selbar .mk-btn { display: inline-flex; align-items: center; gap: 6px; }
+.mk-selbar .mk-selbar-del:hover { color: var(--danger, #dc2626); border-color: color-mix(in srgb, var(--danger, #dc2626) 40%, transparent); }
 .mk-drag-pilha {
   position: fixed; top: -100px; left: -100px; padding: 8px 14px; border-radius: 10px;
   background: #111827; color: #fff; font: 800 0.82rem/1.2 system-ui, sans-serif;

@@ -87,11 +87,12 @@ export default {
         "Se largares o cartão na coluna **Aprovação**, a etapa não muda logo: abre-se a secção Aprovação para escolheres quem aprova.",
     },
     {
-      titulo: "Como mover vários cartões de uma vez",
+      titulo: "Como mover ou eliminar vários cartões de uma vez",
       passos: [
         "No separador **Fluxo**, passa o rato por um cartão e carrega no quadrado do canto (ou faz **Ctrl + clique**, **⌘ + clique** no Mac, ou **Shift + clique**).",
         "Com a seleção ativa, cada clique num cartão junta-o ou tira-o da seleção. Aparece uma barra com o número de selecionados.",
         "Arrasta um dos cartões selecionados para outra coluna: vão todos, pela ordem em que estavam.",
+        "Para os apagar, carrega em **Eliminar** na barra e depois em **Eliminar N definitivamente**. Não dá para desfazer; se só os queres tirar do quadro, arquiva-os um a um.",
         "Para limpar a seleção, carrega em **Limpar** ou na tecla **Esc**.",
       ],
       nota:
